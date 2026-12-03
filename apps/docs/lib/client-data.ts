@@ -9,7 +9,7 @@ const cache = new Map<string, Promise<unknown>>();
 
 function load<T>(path: string): Promise<T | null> {
   if (!cache.has(path)) {
-    cache.set(path, fetch(assetUrl(path), { cache: 'no-cache' })
+    cache.set(path, fetch(assetUrl(path))
       .then((response) => (response.ok ? response.json() : null))
       .then((value) => value === null ? null : validateData(path, value)).catch(() => null).then((value) => { if (value === null) cache.delete(path); return value; }));
   }

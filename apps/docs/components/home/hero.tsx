@@ -1,12 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import NumberFlow from '@number-flow/react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { LiveNumber } from '@/components/ui/live-number';
 import { QUICK_ROLL as ROLL } from '@/lib/number-flow';
 import { ArrowDown, Download } from 'lucide-react';
 import { Segmented } from '@/components/ui/controls';
 import { InstallCommand } from './install-command';
-import { HeroCode } from './hero-code';
 
 const LINES = ['Bloxwap', 'Font'];
 type Fam = 'sans' | 'mono' | 'pixel';
@@ -19,8 +18,8 @@ function AxisReadout({ bindRef }: { bindRef: { current: (axis: Axis) => void } }
   const [axis, setAxis] = useState<Axis>({ wght: 400, rond: null });
   useEffect(() => { bindRef.current = setAxis; }, [bindRef]);
   return <output>
-    <NumberFlow value={axis.wght} transformTiming={ROLL} spinTiming={ROLL} />
-    {axis.rond != null && <> · ROND <NumberFlow value={axis.rond} transformTiming={ROLL} spinTiming={ROLL} /></>}
+    <LiveNumber value={axis.wght} transformTiming={ROLL} spinTiming={ROLL} />
+    {axis.rond != null && <> · ROND <LiveNumber value={axis.rond} transformTiming={ROLL} spinTiming={ROLL} /></>}
   </output>;
 }
 
@@ -29,9 +28,9 @@ function AxisReadout({ bindRef }: { bindRef: { current: (axis: Axis) => void } }
  * pointer, or breathes on a slow wave when idle. Styles are written straight to the DOM in a rAF loop
  * (no React renders per frame), and the loop sleeps while the hero is off screen or the tab is hidden.
  */
-export function Hero({ version, zip, stats }: {
+export function Hero({ version, zip, code, statsSlot }: {
   version: string; zip: { href: string; size: string } | null;
-  stats: { label: string; value: string }[];
+  code: ReactNode; statsSlot: ReactNode;
 }) {
   const [family, setFamily] = useState<Fam>('sans');
   const heroRef = useRef<HTMLElement>(null);
@@ -49,11 +48,14 @@ export function Hero({ version, zip, stats }: {
     const hint = hintRef.current!;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (window.matchMedia('(pointer: coarse)').matches) hint.textContent = 'drag across';
-    const chars = [...word.querySelectorAll<HTMLSpanElement>('.ch')].map((el) => ({ el, w: 400, tw: 400, r: 0, tr: 0, cx: 0, cy: 0 }));
+    const chars = [...word.querySelectorAll<HTMLSpanElement>('.ch')].map((el) => ({
+      el, w: 400, tw: 400, r: 0, tr: 0, cx: 0, cy: 0, lastW: -1, lastR: '',
+    }));
     let pointer: { x: number; y: number } | null = null;
     let running = false;
     let visible = true;
     let dirty = true;
+    let wasPixel = false;
     const t0 = performance.now();
 
     const measure = () => {
@@ -64,16 +66,21 @@ export function Hero({ version, zip, stats }: {
       if (pointer) {
         if (dirty) measure();
         const sigma = Math.max(80, window.innerWidth * 0.12);
+        const inv2s2 = 1 / (2 * sigma * sigma);
         for (const c of chars) {
           const dx = c.cx - pointer.x;
           const dy = (c.cy - pointer.y) * 0.6;
-          const k = Math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma));
+          const k = Math.exp(-(dx * dx + dy * dy) * inv2s2);
           c.tw = 100 + 800 * k;
           c.tr = 100 * k;
         }
       } else if (!reduce) {
         const t = (now - t0) / 1000;
-        chars.forEach((c, i) => { c.tw = 520 + 360 * Math.sin(t * 0.9 - i * 0.5); c.tr = 50 + 50 * Math.sin(t * 0.7 - i * 0.4); });
+        for (let i = 0; i < chars.length; i++) {
+          const c = chars[i]!;
+          c.tw = 520 + 360 * Math.sin(t * 0.9 - i * 0.5);
+          c.tr = 50 + 50 * Math.sin(t * 0.7 - i * 0.4);
+        }
       } else {
         for (const c of chars) { c.tw = 600; c.tr = 50; }
       }
@@ -85,14 +92,23 @@ export function Hero({ version, zip, stats }: {
       let sum = 0;
       let rsum = 0;
       const pixel = familyRef.current === 'pixel';
+      const clearPixel = wasPixel && !pixel;
+      wasPixel = pixel;
       for (const c of chars) {
         const dw = c.tw - c.w;
         const dr = c.tr - c.r;
-        if (Math.abs(dw) > 0.5 || Math.abs(dr) > 0.2) moving = true;
+        if (Math.abs(dw) > 0.5 || (pixel && Math.abs(dr) > 0.2)) moving = true;
         c.w += dw * 0.14;
         c.r += dr * 0.14;
-        c.el.style.fontWeight = String(Math.round(c.w));
-        c.el.style.fontVariationSettings = pixel ? `"ROND" ${c.r.toFixed(1)}` : '';
+        const w = Math.round(c.w);
+        if (w !== c.lastW) { c.lastW = w; c.el.style.fontWeight = String(w); }
+        if (pixel) {
+          const rv = `"ROND" ${c.r.toFixed(1)}`;
+          if (rv !== c.lastR) { c.lastR = rv; c.el.style.fontVariationSettings = rv; }
+        } else if (clearPixel) {
+          c.lastR = '';
+          c.el.style.fontVariationSettings = '';
+        }
         sum += c.w;
         rsum += c.r;
       }
@@ -101,7 +117,6 @@ export function Hero({ version, zip, stats }: {
         const key = `${axis.wght}:${axis.rond}`;
         if (key !== shown) { shown = key; lastReadout = now; readoutRef.current(axis); }
       }
-      if (moving) dirty = true;
       if (pointer || !reduce || moving) requestAnimationFrame(frame);
       else running = false;
     };
@@ -165,10 +180,8 @@ export function Hero({ version, zip, stats }: {
       </div>
     </div>
     </div>
-    <HeroCode />
+    {code}
     </div>
-    <dl className="stats">
-      {stats.map((s) => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}
-    </dl>
+    {statsSlot}
   </section>;
 }

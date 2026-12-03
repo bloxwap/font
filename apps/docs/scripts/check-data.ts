@@ -31,18 +31,19 @@ const { readdir, readFile } = await import('node:fs/promises');
 const { FONT_VERSION } = await import('../lib/font-version');
 async function fontPaths(directory: string): Promise<string[]> {
   const entries = await readdir(pub + directory, { withFileTypes: true });
-  const paths: string[] = [];
-  for (const entry of entries) {
+  const nested = await Promise.all(entries.map(async (entry) => {
     const path = `${directory}/${entry.name}`;
-    if (entry.isDirectory()) paths.push(...await fontPaths(path));
-    else if (path.endsWith('.woff2')) paths.push(path);
-  }
-  return paths;
+    if (entry.isDirectory()) return fontPaths(path);
+    return path.endsWith('.woff2') ? [path] : [];
+  }));
+  return nested.flat();
 }
+const sortedPaths = (await fontPaths('fonts')).sort();
+const buffers = await Promise.all(sortedPaths.map((path) => readFile(pub + path)));
 const hash = createHash('sha1');
-for (const path of (await fontPaths('fonts')).sort()) {
-  hash.update(path);
-  hash.update(await readFile(pub + path));
+for (let i = 0; i < sortedPaths.length; i++) {
+  hash.update(sortedPaths[i]!);
+  hash.update(buffers[i]!);
 }
 if (hash.digest('hex').slice(0, 10) !== FONT_VERSION) {
   throw new Error('Hosted fonts changed without regenerating the stylesheet and metadata');

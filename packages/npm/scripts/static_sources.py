@@ -4,6 +4,7 @@ lock --tag vX rebuilds the inventory from local release zips; fetch downloads on
 families with missing dist inputs. No authentication or third-party data is used.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from io import BytesIO
 import json
@@ -112,33 +113,48 @@ def fetch_zip(entry, cache=None):
     return target
 
 
+def _resolve_family(family, entry, verify_vars, dist, cache):
+    if verify_vars:
+        variables = entry.get('variableFiles')
+        if not variables:
+            raise RuntimeError(f'{family}: missing variable source pins; regenerate the lock')
+        directory = REPO / 'apps/docs/public/fonts' / family / 'variable'
+        if {p.name for p in directory.glob('*.woff2')} != set(variables):
+            raise RuntimeError(f'{family}: variable source inventory changed')
+        for name, expected in variables.items():
+            verify((directory / name).read_bytes(), expected, name)
+    archive = None
+    out = {}
+    for file in entry['files']:
+        local = dist / file['path']
+        if local.is_file():
+            verify(local.read_bytes(), file['sha256'], local)
+            path, inner = local, None
+        else:
+            if archive is None:
+                archive = fetch_zip(entry, cache)
+            path, inner = archive, file['path']
+        provenance = f"{entry['asset']}:{file['path']}@{entry['tag']}"
+        out[family, Path(file['path']).name] = (path, inner, file['sha256'], provenance)
+    return out
+
+
 def resolve_sources(families=None, lock=None, dist=DIST, cache=None):
     """Validate dist first; fetch each missing family's zip once before workers start."""
     locked = lock if lock is not None else load_lock()
+    target_families = sorted(families if families is not None else locked['families'])
+    verify_vars = lock is None
     sources = {}
-    for family in sorted(families if families is not None else locked['families']):
-        entry = locked['families'][family]
-        if lock is None:
-            variables = entry.get('variableFiles')
-            if not variables:
-                raise RuntimeError(f'{family}: missing variable source pins; regenerate the lock')
-            directory = REPO / 'apps/docs/public/fonts' / family / 'variable'
-            if {p.name for p in directory.glob('*.woff2')} != set(variables):
-                raise RuntimeError(f'{family}: variable source inventory changed')
-            for name, expected in variables.items():
-                verify((directory / name).read_bytes(), expected, name)
-        archive = None
-        for file in entry['files']:
-            local = dist / file['path']
-            if local.is_file():
-                verify(local.read_bytes(), file['sha256'], local)
-                path, inner = local, None
-            else:
-                if archive is None:
-                    archive = fetch_zip(entry, cache)
-                path, inner = archive, file['path']
-            provenance = f"{entry['asset']}:{file['path']}@{entry['tag']}"
-            sources[family, Path(file['path']).name] = (path, inner, file['sha256'], provenance)
+    if len(target_families) <= 1:
+        for family in target_families:
+            sources.update(_resolve_family(family, locked['families'][family], verify_vars, dist, cache))
+        return sources
+    # SHA-256 and zlib decompression release the GIL, so verifying families on threads scales cleanly.
+    with ThreadPoolExecutor(max_workers=min(os.cpu_count() or 1, len(target_families))) as pool:
+        futures = [pool.submit(_resolve_family, f, locked['families'][f], verify_vars, dist, cache)
+                   for f in target_families]
+        for future in futures:
+            sources.update(future.result())
     return sources
 
 

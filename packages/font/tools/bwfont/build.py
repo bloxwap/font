@@ -39,9 +39,26 @@ ITALIC_ANGLE = 9.0
 FAMILY_NAMES = {"sans": "Bloxwap Sans", "mono": "Bloxwap Mono", "pixel": "Bloxwap Pixel"}
 
 
-def load_glyph_modules():
+_OPTIONAL_MODULES = {
+    "arabic": ("arabic",),
+    "armenian": ("armenian",),
+    "cjk_common": ("cjk",),
+    "georgian": ("georgian",),
+    "han": ("han", "han-jp"),
+    "hangul": ("hangul",),
+    "hebrew": ("hebrew",),
+    "kana": ("kana",),
+}
+
+
+def load_glyph_modules(packs=None):
     import bwfont.glyphs as gl
+    want = set(packs) if packs is not None else None
     for m in pkgutil.iter_modules(gl.__path__):
+        if want is not None:
+            opt = _OPTIONAL_MODULES.get(m.name)
+            if opt is not None and not (want & set(opt)):
+                continue
         importlib.import_module(f"bwfont.glyphs.{m.name}")  # nosemgrep: python.lang.security.audit.non-literal-import.non-literal-import -- first-party glyph modules from pkgutil, not user input
 
 
@@ -55,6 +72,7 @@ class GlyphOut:
     advance: float = 0
     kind: str = "base"
     ink: tuple = None  # (xmin, ymin, xmax, ymax) after positioning
+    _polys_dx: tuple | None = None  # cached (raw_polys, dx) to avoid re-unioning in kerning
 
 
 def _shift_contours(cs, dx):
@@ -94,9 +112,15 @@ def make_master(family, stem: float, slant: float, plan: Plan, spacing_ref: dict
     params = params_for(fam.style, stem, slant)
     params.family_id = fam.id
     outs: dict[str, GlyphOut] = {}
+    fam_packs = set(fam.packs)
     for name, gd in GLYPHS.items():
-        packs = gd.pack if isinstance(gd.pack, tuple) else (gd.pack,)
-        if fam.style not in gd.families or not set(packs) & set(fam.packs):
+        if fam.style not in gd.families:
+            continue
+        pack = gd.pack
+        if isinstance(pack, tuple):
+            if not any(p in fam_packs for p in pack):
+                continue
+        elif pack not in fam_packs:
             continue
         g = G(params, name)
         gd.func(g)
@@ -129,7 +153,8 @@ def make_master(family, stem: float, slant: float, plan: Plan, spacing_ref: dict
         elif bb is None:
             dx, adv = 0, (g.advance if g.advance is not None else 260)
         else:
-            sp = autospace(cs, zone, params.W, params.xh, params.cap, scale=g.sb.get("scale", 1.0))
+            sp = autospace(cs, zone, params.W, params.xh, params.cap,
+                           scale=g.sb.get("scale", 1.0), polys=polys, bb=bb)
             lsb, rsb, xmin, xmax = sp
             if g.lsb is not None:
                 lsb = g.lsb
@@ -156,6 +181,8 @@ def make_master(family, stem: float, slant: float, plan: Plan, spacing_ref: dict
         o.advance = round(adv)
         if bb is not None:
             o.ink = (bb[0] + dx, bb[1], bb[2] + dx, bb[3])
+        if polys:
+            o._polys_dx = (polys, dx)
         o.dx = dx
         _default_anchors(g, o, params, zone)
         outs[name] = o
@@ -452,9 +479,6 @@ def write_ufo(path: Path, family, style: str, weight: int, italic: bool, params:
             gl.appendAnchor({"name": an, "x": round(x), "y": round(y)})
     f.lib["public.glyphOrder"] = order
     cats = {n: "mark" for n in order if outs[n].kind == "mark"}
-    for n in order:
-        if n not in cats and outs[n].unicodes:
-            pass
     f.lib["public.openTypeCategories"] = {**{n: "base" for n in order if outs[n].kind != "mark"}, **cats}
     f.features.text = features
     for k, v in kerning.items():
@@ -462,7 +486,4 @@ def write_ufo(path: Path, family, style: str, weight: int, italic: bool, params:
     for k, v in groups.items():
         f.groups[k] = v
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        import shutil
-        shutil.rmtree(path)
-    f.save(path)
+    f.save(path, overwrite=True, validate=False)

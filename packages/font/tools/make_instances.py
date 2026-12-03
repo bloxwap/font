@@ -26,13 +26,13 @@ def instance_descriptors(ds_path):
             yield group, index, Path(desc.filename).name
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _interpolator(ds_path, group):
-    # Reuse masters/mutators across instances in each worker, while bounding
-    # retained source data when the global pool moves to another family.
+    # Reuse masters/mutators across instances in each worker (up to 2 groups for
+    # upright+italic), while bounding retained source data across families.
     doc = DesignSpaceDocument.fromfile(ds_path)
     sub = list(splitInterpolable(doc))[group][1]
-    sub.loadSourceFonts(ufoLib2.Font.open)
+    sub.loadSourceFonts(lambda p: ufoLib2.Font.open(p, validate=False))
     return Instantiator.from_designspace(sub, round_geometry=True), sub.instances
 
 
@@ -62,7 +62,7 @@ def generate_instance(ds_path, group, index):
 def _save_instance(args):
     ds_path, group, index, filename, outdir = args
     font = generate_instance(ds_path, group, index)
-    font.save(Path(outdir) / filename, overwrite=True)
+    font.save(Path(outdir) / filename, overwrite=True, validate=False)
 
 
 def main(ds_path, outdir):

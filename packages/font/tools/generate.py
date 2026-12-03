@@ -32,8 +32,8 @@ def ps(family):
 
 
 def gen_family(family: str):
-    B.load_glyph_modules()
     fam = FAMILIES[family]
+    B.load_glyph_modules(fam.packs)
     t0 = time.time()
     fam_dir = SRC / family
     upright_spacing = {}

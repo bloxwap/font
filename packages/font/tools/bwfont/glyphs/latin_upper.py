@@ -142,22 +142,28 @@ def round_terminal(side_x, side_y, ext_y, term_x, term_y, k=KR):
     kk = soften(k)
     s = 1.0 if term_x > side_x else -1.0
     ry = ext_y - side_y
-
-    def piece(rx):
-        ce = side_x + s * rx
-        far = side_x + 2 * s * rx
-        q = ((far, side_y), (far, side_y + ry * kk), (ce + s * rx * kk, ext_y), (ce, ext_y))
-        t = _t_at(q, 1, term_y)
-        return ce, cubic_split(*q, t)[1]
-
-    lo, hi = abs(term_x - side_x) * 0.5, abs(term_x - side_x) * 1.5
+    y0, y1, y2, y3 = side_y, side_y + ry * kk, ext_y, ext_y
+    a, b = 0.0, 1.0
+    up = y3 > y0
     for _ in range(50):
-        m = (lo + hi) / 2
-        if s * (piece(m)[1][0][0] - term_x) < 0:
-            lo = m
+        m = (a + b) * 0.5
+        u = 1.0 - m
+        ym = u * u * u * y0 + 3.0 * u * u * m * y1 + 3.0 * u * m * m * y2 + m * m * m * y3
+        if (ym < term_y) == up:
+            a = m
         else:
-            hi = m
-    ce, c = piece((lo + hi) / 2)
+            b = m
+    t = (a + b) * 0.5
+    u = 1.0 - t
+    dx = abs(term_x - side_x)
+    # q_x(t) = side_x + s * rx * f(t), strictly linear in rx since y(t) does not depend on rx.
+    f = 2.0 * u * u * u + 6.0 * u * u * t + 3.0 * u * t * t * (1.0 + kk) + t * t * t
+    lo, hi = dx * 0.5, dx * 1.5
+    rx = min(hi, max(lo, dx / f)) if dx else 0.0
+    ce = side_x + s * rx
+    far = side_x + 2.0 * s * rx
+    q = ((far, side_y), (far, side_y + ry * kk), (ce + s * rx * kk, ext_y), (ce, ext_y))
+    c = cubic_split(*q, t)[1]
     c = ((term_x, term_y),) + tuple(c[1:])
     return ce, c
 

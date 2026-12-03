@@ -37,10 +37,15 @@ SAMPLES = {
 }
 
 
-def shape(data, text, weight=400, features=None):
+def make_hbfont(data, weight=400):
     font = hb.Font(hb.Face(data))
     font.scale = (1000, 1000)
     font.set_variations({"wght": weight})
+    return font
+
+
+def shape(data, text, weight=400, features=None, hbfont=None):
+    font = hbfont if hbfont is not None else make_hbfont(data, weight)
     buf = hb.Buffer()
     buf.add_str(text)
     buf.guess_segment_properties()
@@ -82,28 +87,26 @@ def main():
                             f"{fid}: missing Hebrew presentation forms")
                     clip_top, clip_bottom = font["OS/2"].usWinAscent, -font["OS/2"].usWinDescent
             for weight in (100, 400, 900):
-                infos, positions = shape(data, SAMPLES[script], weight)
+                hbfont = make_hbfont(data, weight)
+                infos, positions = shape(data, SAMPLES[script], weight, hbfont=hbfont)
                 require(all(i.codepoint for i in infos), f"{fid}: .notdef in sample at {weight}")
                 if script == "hebrew":
                     for point in span(0x05B0, 0x05BD) | {0x05BF, 0x05C1, 0x05C2, 0x05C4, 0x05C5, 0x05C7}:
-                        infos, positions = shape(data, "ש" + chr(point), weight)
+                        infos, positions = shape(data, "ש" + chr(point), weight, hbfont=hbfont)
                         require(len(infos) == 2 and all(i.codepoint for i in infos),
                                 f"{fid}: lost Niqqud U+{point:04X}")
                         marks = [p for p in positions if p.x_advance == 0]
                         require(len(marks) == 1 and (marks[0].x_offset or marks[0].y_offset),
                                 f"{fid}: unpositioned Niqqud U+{point:04X} at {weight}")
                     # Multiple anchor classes and stacked bottom marks survive shaping.
-                    infos, positions = shape(data, "ש\u05B8\u05BD\u05BC\u05C1", weight)
+                    infos, positions = shape(data, "ש\u05B8\u05BD\u05BC\u05C1", weight, hbfont=hbfont)
                     require(len(infos) == 5 and sum(p.x_advance == 0 for p in positions) == 4,
                             f"{fid}: combined points lost or changed text advance")
                     # Measure positioned ink, including final letters with points
                     # below their descenders; sanitizer alone cannot catch clipping.
-                    hbfont = hb.Font(hb.Face(data))
-                    hbfont.scale = (1000, 1000)
-                    hbfont.set_variations({"wght": weight})
                     for letter in span(0x05D0, 0x05EA):
                         for point in span(0x05B0, 0x05BD) | {0x05BF, 0x05C1, 0x05C2, 0x05C7}:
-                            infos, positions = shape(data, chr(letter) + chr(point), weight)
+                            infos, positions = shape(data, chr(letter) + chr(point), weight, hbfont=hbfont)
                             for info, pos in zip(infos, positions):
                                 ext = hbfont.get_glyph_extents(info.codepoint)
                                 if ext:
@@ -112,16 +115,16 @@ def main():
                                             f"{fid}: U+{letter:04X} + U+{point:04X} clips at {weight}")
                 if script == "armenian":
                     for text in ("մն", "մե", "մի", "վն", "մխ"):
-                        plain_i, plain_p = shape(data, text, weight, {"liga": False})
-                        lig_i, lig_p = shape(data, text, weight, {"liga": True})
+                        plain_i, plain_p = shape(data, text, weight, {"liga": False}, hbfont=hbfont)
+                        lig_i, lig_p = shape(data, text, weight, {"liga": True}, hbfont=hbfont)
                         require(len(plain_i) == 2 and len(lig_i) == 1, f"{fid}: broken ligature {text}")
                         if style == "mono":
                             require(sum(p.x_advance for p in plain_p) == sum(p.x_advance for p in lig_p) == 1200,
                                     f"{fid}: ligature {text} changes the grid")
                 if script == "arabic":
-                    joined, _ = shape(data, "ببب", weight)
+                    joined, _ = shape(data, "ببب", weight, hbfont=hbfont)
                     require(len({i.codepoint for i in joined}) == 3, f"{fid}: Arabic joining failed")
-                    joined, _ = shape(data, "لا", weight)
+                    joined, _ = shape(data, "لا", weight, hbfont=hbfont)
                     require(len(joined) == 1, f"{fid}: lam-alef ligature failed")
             # Confirm each script is served by its own italic (or upright fallback)
             # when addressed through the combined Sans/Mono family name.

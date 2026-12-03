@@ -1,0 +1,40 @@
+'use client';
+
+import { useState } from 'react';
+import { loadFamily } from '@/lib/client-data';
+import { plural } from '@/lib/format';
+import type { Language } from '@/lib/types';
+
+export interface ScriptSummary {
+  script: string;
+  count: number;
+}
+
+/**
+ * Renders each script's summary statically and loads the full per-script language list
+ * from public/data/<id>.json on first <details> expand, keeping docs HTML compact.
+ */
+export function LazyLanguageSupport({ id, scripts }: { id: string; scripts: ScriptSummary[] }) {
+  const [loaded, setLoaded] = useState<Map<string, Language[]> | null | undefined>(undefined);
+
+  function load() {
+    if (loaded !== undefined) return;
+    setLoaded(null);
+    void loadFamily(id).then((data) => {
+      if (!data) return;
+      setLoaded(new Map(data.languages.scripts.map((s) => [s.script, s.languages])));
+    });
+  }
+
+  return <div className="not-prose">
+    {scripts.map((s) => {
+      const list = loaded instanceof Map ? loaded.get(s.script) : undefined;
+      return <details key={s.script} className="bw-lang-script" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) load(); }}>
+        <summary>{s.script} <span>{plural(s.count, 'language')}</span></summary>
+        {list ? <ul className="bw-lang-list">
+          {list.map((l) => <li key={l.iso}>{l.name} <span>{l.iso}</span></li>)}
+        </ul> : <p className="bw-lang-list" role="status">Loading languages…</p>}
+      </details>;
+    })}
+  </div>;
+}

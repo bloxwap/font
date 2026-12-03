@@ -1,7 +1,8 @@
 """Decode hash-pinned static WOFF2s into native TTFs in @bloxwap/font.
 No source outlines, cmap, shaping features, or variable font files are edited.
 """
-from concurrent.futures import ProcessPoolExecutor
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from functools import lru_cache
 import hashlib
 from io import BytesIO
@@ -107,6 +108,34 @@ def native_face(task):
                         sourceWeight=source_weight, axes=location)
 
 
+def _web_cache_hit(task):
+    path, cached = task
+    if cached and cached['packageVersion'] == VERSION and cached['sha256'] == digest(path):
+        return cached
+    return None
+
+
+def _native_cache_hit(task):
+    web, weight, label, cached, native_root, sources = task
+    path = ROOT / web['path']
+    family = path.parent.name
+    italic = web['style'] == 'italic'
+    source_suffix = ('Italic' if label == 'Regular' else label + 'Italic') if italic else label
+    static_source = sources[family, f'{family}-{source_suffix}.woff2']
+    name = f'{family}-{label}' + ('Italic' if italic else '')
+    target = native_root / family / f'{name}.ttf'
+    asset_path = f'native/{family}/{name}.ttf'
+    provenance = dict(package='@bloxwap/font', registrationName=name,
+                      source=static_source[3], sourceSha256=static_source[2],
+                      variableSource=web['path'], variableSourceSha256=web['sha256'],
+                      generation='decode-static-woff2-and-register')
+    if (cached and cached['packageVersion'] == VERSION and cached['path'] == asset_path
+            and all(cached.get(key) == value for key, value in provenance.items())
+            and target.is_file() and cached['sha256'] == digest(target)):
+        return cached
+    return None
+
+
 def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT / 'manifest.json'):
     if fontTools.__version__ != '4.66.1':
         raise RuntimeError('Build requires fonttools[woff,unicode]==4.66.1; see README')
@@ -119,8 +148,20 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
             cached = {f['path']: f for f in previous['faces']}
     paths = sorted(paths if paths is not None else (ROOT / 'fonts').glob('*/*.woff2'))
     sources = resolve_sources({p.parent.name for p in paths})
-    with ProcessPoolExecutor(max_workers=workers or os.cpu_count()) as executor:
-        web_faces = list(executor.map(web_face, [(p, cached.get(str(p.relative_to(ROOT)))) for p in paths]))
+    max_workers = workers or os.cpu_count() or 1
+    web_tasks = [(p, cached.get(str(p.relative_to(ROOT)))) for p in paths]
+    # Check SHA-256 cache hits on threads (hashlib releases the GIL) so warm builds
+    # avoid spawning ProcessPoolExecutor + importing fontTools in every worker.
+    with ThreadPoolExecutor(max_workers=min(max_workers, max(1, len(web_tasks)))) as threads:
+        web_hits = list(threads.map(_web_cache_hit, web_tasks))
+    web_misses = [(i, t) for i, (t, hit) in enumerate(zip(web_tasks, web_hits)) if hit is None]
+    web_faces = list(web_hits)
+    executor = None
+    try:
+        if web_misses:
+            executor = ProcessPoolExecutor(max_workers=min(max_workers, len(web_misses)))
+            for (i, _), result in zip(web_misses, executor.map(web_face, [t for _, t in web_misses])):
+                web_faces[i] = result
         tasks = []
         for web in web_faces:
             if 'subset' in web:
@@ -130,7 +171,20 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
                 name = f'{family}-{label}' + ('Italic' if web['style'] == 'italic' else '')
                 asset_path = f'native/{family}/{name}.ttf'
                 tasks.append((web, weight, label, cached.get(asset_path), native_root, sources))
-        native_faces = list(executor.map(native_face, tasks))
+        with ThreadPoolExecutor(max_workers=min(max_workers, max(1, len(tasks)))) as threads:
+            native_hits = list(threads.map(_native_cache_hit, tasks))
+        native_misses = [(i, t) for i, (t, hit) in enumerate(zip(tasks, native_hits)) if hit is None]
+        native_faces = list(native_hits)
+        if native_misses:
+            if executor is None or (workers is None and len(native_misses) > len(web_misses)):
+                if executor is not None:
+                    executor.shutdown(wait=True)
+                executor = ProcessPoolExecutor(max_workers=min(max_workers, len(native_misses)))
+            for (i, _), result in zip(native_misses, executor.map(native_face, [t for _, t in native_misses])):
+                native_faces[i] = result
+    finally:
+        if executor is not None:
+            executor.shutdown(wait=True)
     # map preserves input order even when workers finish out of order. Keep the serial manifest order.
     faces = []
     index = 0
@@ -146,9 +200,12 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
     license_src = ROOT.parents[1] / 'LICENSE'
     if license_src.is_file():
         (native_root / 'LICENSE').write_bytes(license_src.read_bytes())
+    by_family = defaultdict(list)
+    for f in native_faces:
+        by_family[Path(f['path']).parent.name].append(f)
     for families in NATIVE_GROUPS.values():
         for family in families:
-            entries = [f for f in native_faces if Path(f['path']).parent.name == family]
+            entries = by_family.get(family)
             if not entries:
                 continue
             family_dir = native_root / family
