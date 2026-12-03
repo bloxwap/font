@@ -23,7 +23,7 @@ FONTMAKE = ".venv/bin/fontmake"
 @dataclass
 class Task:
     name: str
-    priority: int
+    priority: int | tuple
     # Success returns newly ready work; dependent tasks cannot start earlier.
     action: Callable[[], Iterable[Task]]
 
@@ -94,7 +94,7 @@ def static_tasks(fid: str, ps: str, workers: ProcessPoolExecutor) -> list[Task]:
         workers.submit(compile_instance, str(ds), group, index, filename, str(out)).result()
         return []
 
-    tasks = [Task(f"{fid}: {Path(filename).stem}", family_priority(fid),
+    tasks = [Task(f"{fid}: {Path(filename).stem}", (family_priority(fid), fid, group),
                   lambda group=group, index=index, filename=filename:
                       static(group, index, filename))
              for group, index, filename in instance_descriptors(ds)]
@@ -109,19 +109,24 @@ def family_task(fid: str, ps: str, workers: ProcessPoolExecutor) -> Task:
     out = Path("build") / fid
 
     def variable():
-        if (ROOT / out).exists():
-            shutil.rmtree(ROOT / out)
-        (ROOT / out).mkdir(parents=True)
         command([FONTMAKE, "-m", ds, "-o", "variable", "--output-dir", str(out / "variable")],
                 ROOT / out / "fontmake.log")
         print(f"    {fid}: variable done", flush=True)
-        return static_tasks(fid, ps, workers)
+        return []
 
     def generate():
         command([PY, "tools/generate.py", fid])
-        return [Task(f"{fid}: variable", priority, variable)]
+        if (ROOT / out).exists():
+            shutil.rmtree(ROOT / out)
+        (ROOT / out).mkdir(parents=True)
+        # Static instances only depend on the designspace and master UFOs, so
+        # run them concurrently with variable compilation instead of behind it.
+        return [
+            Task(f"{fid}: variable", (priority, fid, -1), variable),
+            *static_tasks(fid, ps, workers),
+        ]
 
-    return Task(f"{fid}: generate", priority, generate)
+    return Task(f"{fid}: generate", (priority, fid, -2), generate)
 
 
 def main(argv=None) -> int:

@@ -1,10 +1,33 @@
 'use client';
 
-import { useState, type ClipboardEvent } from 'react';
+import { memo, useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { Range, Switch } from '@/components/ui/controls';
 import type { Axis } from '@/lib/types';
 
 const ITEMS: [string, string, string][] = [['BTC', '67,421', '+1.9%'], ['ETH', '3,512', '−0.6%'], ['SOL', '148.21', '+4.2%'], ['HYPE', '38.17', '+12.4%'], ['XAU', '2,634', '+0.3%'], ['NVDA', '131.26', '−1.1%']];
+
+const MARQUEE_CONTENT = <>
+  {ITEMS.map(([s, p, c]) => <span key={s}><b>{s}</b> {p} <b className={c[0] === '+' ? 'up' : 'dn'}>{c[0] === '+' ? '▲' : '▼'} {c}</b></span>)}
+  {ITEMS.map(([s, p, c]) => <span key={`b-${s}`}><b>{s}</b> {p} <b className={c[0] === '+' ? 'up' : 'dn'}>{c[0] === '+' ? '▲' : '▼'} {c}</b></span>)}
+</>;
+
+const PixelMarquee = memo(function PixelMarquee() {
+  const ref = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const track = trackRef.current;
+    if (!el || !track) return;
+    let visible = false;
+    const sync = () => { track.dataset.paused = !visible || document.hidden ? 'true' : 'false'; };
+    const io = new IntersectionObserver(([entry]) => { visible = !!entry?.isIntersecting; sync(); });
+    io.observe(el);
+    document.addEventListener('visibilitychange', sync);
+    sync();
+    return () => { io.disconnect(); document.removeEventListener('visibilitychange', sync); };
+  }, []);
+  return <div ref={ref} className="marquee" aria-hidden="true"><div ref={trackRef} className="marquee-track">{MARQUEE_CONTENT}</div></div>;
+});
 
 export function plainPaste(event: ClipboardEvent<HTMLElement>) {
   event.preventDefault();
@@ -18,7 +41,6 @@ export function PixelSpecimen({ axes, hasItalic }: { axes: Axis[]; hasItalic: bo
   const [wght, setWght] = useState(wa.default);
   const [rond, setRond] = useState(ra.default);
   const [italic, setItalic] = useState(false);
-  const marquee = ITEMS.map(([s, p, c]) => <span key={s}><b>{s}</b> {p} <b className={c[0] === '+' ? 'up' : 'dn'}>{c[0] === '+' ? '▲' : '▼'} {c}</b></span>);
   return <>
     <div className="card card-pixel">
       <div className="pixel-stage" contentEditable suppressContentEditableWarning spellCheck={false} role="textbox" aria-multiline="true"
@@ -30,6 +52,6 @@ export function PixelSpecimen({ axes, hasItalic }: { axes: Axis[]; hasItalic: bo
         {hasItalic && <Switch label="Italic" checked={italic} onChange={setItalic} />}
       </div>
     </div>
-    <div className="marquee" aria-hidden="true"><div className="marquee-track">{marquee}{marquee.map((m, i) => <span key={`b${i}`}>{m.props.children}</span>)}</div></div>
+    <PixelMarquee />
   </>;
 }

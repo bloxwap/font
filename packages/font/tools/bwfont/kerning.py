@@ -55,7 +55,12 @@ def _profile(o, params):
     p = Prof()
     p.name = o.name
     p.adv = o.advance
-    polys = polygons(o.contours)
+    polys_dx = getattr(o, "_polys_dx", None)
+    if polys_dx is not None:
+        raw_polys, dx = polys_dx
+        polys = [[(x + dx, y) for x, y in poly] for poly in raw_polys] if dx else raw_polys
+    else:
+        polys = polygons(o.contours)
     pr = profile(polys, YS)
     p.left = [None if q is None else q[0] for q in pr]
     p.right = [None if q is None else q[1] for q in pr]
@@ -64,27 +69,28 @@ def _profile(o, params):
     return p
 
 
+import warnings
 import numpy as np
 
 _YA = np.array(YS)
 _DY = np.abs(_YA[:, None] - _YA[None, :])
 _NEAR = _DY <= 170
 VPEN = 0.9
+_VPEN_DY = np.where(_NEAR, VPEN * _DY, np.nan)[None, :, :]
 
 
 def _arr(v):
     return np.array([np.nan if x is None else x for x in v], dtype=float)
 
 
-def _vg_batch(L, Rs, pw=-8.0):
+def _vg_batch(L, Rs, pw=-8.0, rl=None):
     """Visual gaps between L and each R in Rs (2D proximity, power mean).
     Returns (vg array, min-gap array) — NaN where no overlap."""
     lr = L.adv - L.r_arr                       # (n,)  distance from L ink to its advance
-    rl = np.stack([R.l_arr for R in Rs])       # (m, n)
-    # hgap[m, i, j] = lr[i] + rl[m, j] + VPEN*|yi - yj|
-    h = lr[None, :, None] + rl[:, None, :] + VPEN * _DY[None, :, :]
-    h = np.where(_NEAR[None, :, :], h, np.nan)
-    import warnings
+    if rl is None:
+        rl = np.stack([R.l_arr for R in Rs])   # (m, n)
+    # hgap[m, i, j] = lr[i] + rl[m, j] + VPEN*|yi - yj| (NaN outside _NEAR)
+    h = lr[None, :, None] + rl[:, None, :] + _VPEN_DY
     with np.errstate(all="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         row = np.nanmin(h, axis=2)             # for each L row, closest R ink
@@ -224,15 +230,18 @@ def make_kerning(family, params, outs, state=None):
         for a, b in state["pairs"]:
             want.setdefault(a, []).append(b)
     new_pairs = []
+    all_rl = np.stack([profs[b].l_arr for b in reps2]) if (want is None and reps2) else None
     for a in reps1:
         L = profs[a]
         if want is not None:
             rights = want.get(a, [])
+            rl = None
         else:
-            rights = list(reps2)
+            rights = reps2
+            rl = all_rl
         if not rights:
             continue
-        vgs, mns = _vg_batch(L, [profs[b] for b in rights])
+        vgs, mns = _vg_batch(L, [profs[b] for b in rights], rl=rl)
         for b, vg, mn in zip(rights, vgs, mns):
             k = kval(L, profs[b], vg, mn)
             if want is not None or abs(k) >= 24:

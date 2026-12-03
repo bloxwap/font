@@ -180,6 +180,15 @@ def robust_union(draw_fns, memo=None):
 
 
 def _union(draw_fns, orig):
+    if len(draw_fns) < 2:
+        if not draw_fns:
+            return orig
+        p = pathops.Path(orig)
+        try:
+            p.simplify(fix_winding=True, keep_starting_points=False)
+            return p
+        except pathops.PathOpsError:
+            pass
     orig_polys = _flatten_path(orig)
     if not orig_polys:
         return orig
@@ -187,7 +196,7 @@ def _union(draw_fns, orig):
     want = _winding(orig_polys, pts) != 0 if len(draw_fns) >= 2 else None
     last = None
     for jitter in (0, 0.02, 0.08, 0.25, 0.6, 1.2, 2.0, 3.0):
-        p = _build(draw_fns, jitter)
+        p = pathops.Path(orig) if jitter == 0 else _build(draw_fns, jitter)
         try:
             p.simplify(fix_winding=True, keep_starting_points=False)
         except pathops.PathOpsError:

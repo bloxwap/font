@@ -15,7 +15,7 @@ export function SiteFooter() {
         <a className="footer-lockup" href="https://bloxwap.github.io/" aria-label="Bloxwap on GitHub">
           {/* Supplied Bloxwap artwork (brand lockups); the marks are never redrawn. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={assetUrl('/logos/bloxwap-lockup.svg')} alt="" width={151} height={36} />
+          <img src={assetUrl('/logos/bloxwap-lockup.svg')} alt="" width={151} height={36} loading="lazy" decoding="async" />
         </a>
         <p>The easiest way to trade.</p>
       </div>

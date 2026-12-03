@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react';
 import { FamilyPicker, Range, Segmented, Switch } from '@/components/ui/controls';
 import { CopyTextButton } from '@/components/ui/copy-text-button';
@@ -28,8 +28,32 @@ const SCRIPT_SAMPLES: Record<string, string> = {
 };
 const FALLBACK_FEATURES = ['liga', 'calt', 'dlig', 'tnum', 'pnum', 'zero', 'case', 'frac', 'sups', 'subs', 'ordn', 'smcp', 'c2sc', 'ss01', 'ss02'];
 const WATERFALL = [12, 14, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128];
+const LH_FORMAT = { minimumFractionDigits: 2, maximumFractionDigits: 2 } as const;
+const LS_FORMAT = { maximumFractionDigits: 3 } as const;
 type View = 'text' | 'waterfall' | 'weights';
 type Align = 'left' | 'center' | 'right';
+
+const FeatureButtons = memo(function FeatureButtons({
+  featureList, features, detailMap, onHover, onToggle,
+}: {
+  featureList: FeatureSummary[];
+  features: Record<string, boolean>;
+  detailMap: Map<string, string> | null;
+  onHover: () => void;
+  onToggle: (tag: string) => void;
+}) {
+  return <div className="features" role="group" aria-label="OpenType features"
+    onPointerOver={onHover} onFocus={onHover}>
+    {featureList.map((f) => {
+      const label = f.label;
+      const affects = detailMap?.get(f.tag) ?? '';
+      return <button key={f.tag} type="button" className="feat" aria-pressed={!!features[f.tag]}
+        title={`${f.tag} — ${label || f.tag}${affects ? `\nAffects: ${affects}` : ''}`} onClick={() => onToggle(f.tag)}>
+        <code>{f.tag}</code><span>{label}</span>
+      </button>;
+    })}
+  </div>;
+});
 
 function scriptSample(meta: TesterFamily | undefined): string | null {
   if (!meta?.companion) return null;
@@ -147,7 +171,7 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
     return () => window.removeEventListener(TESTER_EVENT, onRequest);
   }, [handleRequest]);
 
-  function toggleFeature(tag: string) {
+  const toggleFeature = useCallback((tag: string) => {
     setFeatures((current) => {
       const next = { ...current, [tag]: !current[tag] };
       // tnum and pnum are mutually exclusive
@@ -157,7 +181,19 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
       }
       return next;
     });
-  }
+  }, []);
+
+  const requestFeatureDetails = useCallback(() => setDetailFamilyId(familyId), [familyId]);
+
+  const detailMap = useMemo(() => {
+    if (details?.id !== familyId) return null;
+    const map = new Map<string, string>();
+    for (const feature of details.features) {
+      const affects = [feature.chars, ...feature.sequences].filter(Boolean).join(' ');
+      if (affects) map.set(feature.tag, affects);
+    }
+    return map;
+  }, [details, familyId]);
 
   function reset() {
     setSize(window.innerWidth < 600 ? 44 : 72); setWght(400); setRond(ra?.default ?? 0); setItalic(false);
@@ -199,7 +235,7 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
     ...(featureCss ? [['font-feature-settings', featureCss] as [string, string]] : []),
   ];
   const cssText = cssLines.map(([k, v]) => `${k}: ${v};`).join('\n');
-  const ladder = weightLadder(meta?.instances).filter((i) => !/Italic/.test(i.name));
+  const ladder = useMemo(() => weightLadder(meta?.instances).filter((i) => !/Italic/.test(i.name)), [meta?.instances]);
   const hasData = !!meta?.features.length;
 
   return <div className="tester">
@@ -212,9 +248,9 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
         <Range label="Weight" min={wa?.min ?? 100} max={wa?.max ?? 900} value={wght} onChange={setWght}
           note={instanceName(meta?.instances, wght)} />
         {ra && <Range label={<>Roundness <code>ROND</code></>} min={ra.min} max={ra.max} value={rond} onChange={setRond} />}
-        <Range label="Line height" min={0.8} max={2} step={0.01} value={lh} onChange={setLh} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
+        <Range label="Line height" min={0.8} max={2} step={0.01} value={lh} onChange={setLh} format={LH_FORMAT} />
         <Range label="Tracking" min={-0.1} max={0.25} step={0.005} value={ls} onChange={setLs}
-          format={{ maximumFractionDigits: 3 }} suffix="em" />
+          format={LS_FORMAT} suffix="em" />
       </div>
       <div className="t-group t-inline">
         <Switch label="Italic" checked={italic} onChange={setItalic} disabled={!meta?.hasItalic} title={meta?.hasItalic ? undefined : `${name} has no italics`} />
@@ -246,18 +282,8 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
       </div>
       <div className="t-group">
         <div className="ctl-row"><span>OpenType features</span><button type="button" className="link-btn" onClick={reset}>Reset</button></div>
-        <div className="features" role="group" aria-label="OpenType features"
-          onPointerOver={() => setDetailFamilyId(familyId)} onFocus={() => setDetailFamilyId(familyId)}>
-          {featureList.map((f) => {
-            const label = f.label;
-            const detail = details?.id === familyId ? details.features.find((feature) => feature.tag === f.tag) : undefined;
-            const affects = detail ? [detail.chars, ...detail.sequences].filter(Boolean).join(' ') : '';
-            return <button key={f.tag} type="button" className="feat" aria-pressed={!!features[f.tag]}
-              title={`${f.tag} — ${label || f.tag}${affects ? `\nAffects: ${affects}` : ''}`} onClick={() => toggleFeature(f.tag)}>
-              <code>{f.tag}</code><span>{label}</span>
-            </button>;
-          })}
-        </div>
+        <FeatureButtons featureList={featureList} features={features} detailMap={detailMap}
+          onHover={requestFeatureDetails} onToggle={toggleFeature} />
         <p className="t-hint">{hasData ? 'Generated from the font’s GSUB/GPOS tables. Hover a feature to see the characters it affects.' : 'Font data not available — showing standard features.'}</p>
       </div>
     </aside>

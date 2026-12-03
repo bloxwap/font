@@ -14,36 +14,37 @@ async function walk(path: string): Promise<string[]> {
     ? walk(join(path, entry.name)) : [join(path, entry.name)]))).flat();
 }
 
-for (const required of [
+const requiredFiles = [
   'index.html', '404.html', 'docs/index.html', 'search.json', 'icon.svg', 'llms.txt', 'robots.txt', 'bloxwap-font.css', 'OFL.txt',
   'data/index.json', 'data/sans.json', 'data/sans.glyphs.json', 'data/mono.json', 'data/pixel.json',
   'sitemap.xml', 'og/home.png', '.nojekyll',
-]) {
+];
+await Promise.all(requiredFiles.map(async (required) => {
   if (!await exists(join(root, required))) failures.push(`Missing ${required}`);
-}
+}));
 
 // Every font the generated stylesheet points at must ship, or text silently falls back to system fonts.
 const css = await readFile(join(root, 'bloxwap-font.css'), 'utf8').catch(() => '');
-let fontFaces = 0;
-for (const [, url] of css.matchAll(/url\("([^"?]+)(?:\?[^"]*)?"\)/g)) {
-  fontFaces++;
-  if (!await exists(join(root, decodeURIComponent(url!)))) failures.push(`bloxwap-font.css: missing ${url}`);
-}
+const fontUrls = [...css.matchAll(/url\("([^"?]+)(?:\?[^"]*)?"\)/g)].map((m) => m[1]!);
+const fontFaces = fontUrls.length;
+await Promise.all([...new Set(fontUrls)].map(async (url) => {
+  if (!await exists(join(root, decodeURIComponent(url)))) failures.push(`bloxwap-font.css: missing ${url}`);
+}));
 if (!fontFaces) failures.push('bloxwap-font.css declares no fonts');
 // Web fonts listed in the data JSON must ship too (zips are GitHub Release assets, checked by the smoke test).
 const dataFiles = (await readdir(join(root, 'data')).catch(() => [] as string[])).filter((name) => /^[\w-]+\.json$/.test(name) && !name.endsWith('.glyphs.json'));
-for (const name of dataFiles) {
+await Promise.all(dataFiles.map(async (name) => {
   const data = JSON.parse(await readFile(join(root, 'data', name), 'utf8'));
   const paths: string[] = name === 'index.json' ? [] : (data.files?.web ?? []).map((file: { path: string }) => file.path);
-  for (const path of paths.filter(Boolean)) {
-    if (!path.includes("/variable/")) failures.push(`data/${name}: only variable web fonts may be hosted: ${path}`);
+  await Promise.all(paths.filter(Boolean).map(async (path) => {
+    if (!path.includes('/variable/')) failures.push(`data/${name}: only variable web fonts may be hosted: ${path}`);
     if (!await exists(join(root, path))) failures.push(`data/${name}: missing ${path}`);
-  }
-}
+  }));
+}));
 
 const files = (await walk(root)).filter((file) => extname(file) === '.html');
 let socialCards = 0;
-for (const file of files) {
+await Promise.all(files.map(async (file) => {
   const html = await readFile(file, 'utf8');
   const name = relative(root, file).split(sep).join('/');
   if (/(?:href|src)="[^"<>]*\/fonts\/[^/"<>]+\/woff2\//.test(html)) failures.push(`${name}: links to removed static WOFF2 files`);
@@ -75,7 +76,7 @@ for (const file of files) {
       if (!url.startsWith(`${basePath}/`) && url !== basePath) failures.push(`${name}: ${url} is missing base path ${basePath}`);
     }
   }
-}
+}));
 
 if (failures.length) {
   console.error(`Static export check failed:\n  ${[...new Set(failures)].slice(0, 50).join('\n  ')}`);

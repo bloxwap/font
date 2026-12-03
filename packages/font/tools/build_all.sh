@@ -26,8 +26,12 @@ if [ $# -eq 0 ]; then
 else FAMS=("$@"); fi
 
 echo "==> checking skeletons"
-$PY tools/check_cusps.py | tail -1
-$PY tools/check_glyphs.py --pack core,arabic,hebrew,armenian,georgian | grep -v robust_union | tail -1
+$PY tools/check_cusps.py | tail -1 &
+pid_cusps=$!
+$PY tools/check_glyphs.py --pack core,arabic,hebrew,armenian,georgian | grep -v robust_union | tail -1 &
+pid_glyphs=$!
+wait "$pid_cusps"
+wait "$pid_glyphs"
 
 echo "==> generating and compiling (JOBS=$JOBS): ${FAMS[*]}"
 $PY tools/build_pool.py "${FAMS[@]}"

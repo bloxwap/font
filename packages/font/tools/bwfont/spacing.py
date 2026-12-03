@@ -1,6 +1,8 @@
 """Automatic sidebearings (HT-Letterspacer-style area measurement)."""
 from __future__ import annotations
 
+import numpy as np
+
 from .preview import union, path_polys
 
 
@@ -12,23 +14,40 @@ def polygons(contours):
 
 def profile(polys, ys):
     """For each y return (xmin, xmax) of ink, or None."""
-    edges = []
+    if not polys or not ys:
+        return [None] * len(ys)
+    x0s = []
+    y0s = []
+    x1s = []
+    y1s = []
     for poly in polys:
-        n = len(poly)
-        for i in range(n):
-            a = poly[i]
-            b = poly[(i + 1) % n]
-            if a[1] != b[1]:
-                edges.append((a, b))
+        arr = np.asarray(poly, dtype=np.float64)
+        nxt = np.roll(arr, -1, axis=0)
+        mask = arr[:, 1] != nxt[:, 1]
+        if np.any(mask):
+            x0s.append(arr[mask, 0])
+            y0s.append(arr[mask, 1])
+            x1s.append(nxt[mask, 0])
+            y1s.append(nxt[mask, 1])
+    if not x0s:
+        return [None] * len(ys)
+    ax = np.concatenate(x0s)
+    ay = np.concatenate(y0s)
+    bx = np.concatenate(x1s)
+    by = np.concatenate(y1s)
+    dy = by - ay
+    slope = (bx - ax) / dy
+    ymin_e = np.minimum(ay, by)
+    ymax_e = np.maximum(ay, by)
+    ya = np.asarray(ys, dtype=np.float64)[:, None]
+    hit = (ymin_e <= ya) & (ya < ymax_e)
     out = []
-    for y in ys:
-        xs = []
-        for a, b in edges:
-            y0, y1 = a[1], b[1]
-            if (y0 <= y < y1) or (y1 <= y < y0):
-                t = (y - y0) / (y1 - y0)
-                xs.append(a[0] + (b[0] - a[0]) * t)
-        out.append((min(xs), max(xs)) if xs else None)
+    for row_hit, y in zip(hit, ys):
+        if not np.any(row_hit):
+            out.append(None)
+        else:
+            xs = ax[row_hit] + (y - ay[row_hit]) * slope[row_hit]
+            out.append((float(xs.min()), float(xs.max())))
     return out
 
 
@@ -51,10 +70,12 @@ def target_sb(W):
     return pts[-1][1]
 
 
-def autospace(contours, zone, W, xh, cap, factor=0.66, scale=1.0):
+def autospace(contours, zone, W, xh, cap, factor=0.66, scale=1.0, polys=None, bb=None):
     """Return (lsb, rsb, xmin, xmax) for the glyph."""
-    polys = polygons(contours)
-    bb = bbox(polys)
+    if polys is None:
+        polys = polygons(contours)
+    if bb is None:
+        bb = bbox(polys)
     if bb is None:
         return None
     xmin, ymin, xmax, ymax = bb

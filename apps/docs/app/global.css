@@ -7,10 +7,28 @@
 @import '@bloxwap/hig/react/css';
 @import '../styles/hig-adapter.css';
 
+/* Metric-matched fallbacks keep line heights and hero geometry steady while WOFF2s swap in. */
+@font-face {
+  font-family: "Bloxwap Sans Fallback";
+  src: local("SF Pro Rounded"), local("Arial"), local("Helvetica Neue"), local("Segoe UI");
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
+}
+@font-face {
+  font-family: "Bloxwap Mono Fallback";
+  src: local("SF Mono"), local("Menlo"), local("Consolas"), local("DejaVu Sans Mono");
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+  size-adjust: 100%;
+}
+
 /* The site is set in its own typefaces (public/bloxwap-font.css, linked in app/layout.tsx). */
 @theme inline {
-  --font-sans: "Bloxwap Sans", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "Bloxwap Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sans: "Bloxwap Sans", "Bloxwap Sans Fallback", ui-rounded, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Bloxwap Mono", "Bloxwap Mono Fallback", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 :root {
   --f-sans: var(--font-sans);
@@ -212,14 +230,13 @@ input[type='range'].range:active::-webkit-slider-thumb { transform: scale(1.15);
 .span-5 { grid-column: span 5; } .span-7 { grid-column: span 7; } .span-12 { grid-column: span 12; }
 @media (max-width: 900px) { .span-5, .span-7 { grid-column: span 12; } }
 
-/* Entrance, as on the sfx docs: headline, then copy and actions. */
+/* Entrance, as on the sfx docs: headline paints immediately for LCP, then copy and actions settle in. */
 @keyframes landing-rise { from { opacity: 0; translate: 0 8px; } }
-.hero .eyebrow, .hero-word, .hero-bottom, .hero .code-window, .stats { animation: landing-rise 600ms var(--ease-spring) both; }
-.hero-word { animation-delay: 60ms; }
-.hero-bottom { animation-delay: 200ms; }
-.hero .code-window { animation-delay: 300ms; }
-.stats { animation-delay: 360ms; }
-@media (prefers-reduced-motion: reduce) { .hero .eyebrow, .hero-word, .hero-bottom, .hero .code-window, .stats { animation: none; } }
+.hero-bottom, .hero .code-window, .stats { animation: landing-rise 500ms var(--ease-spring) both; }
+.hero-bottom { animation-delay: 80ms; }
+.hero .code-window { animation-delay: 140ms; }
+.stats { animation-delay: 180ms; }
+@media (prefers-reduced-motion: reduce) { .hero-bottom, .hero .code-window, .stats { animation: none; } }
 
 /* ------------------------------------------------------------------ hero */
 .hero { padding: clamp(32px, 6vw, 72px) 0 40px; }
@@ -402,6 +419,7 @@ pre.term b { font-weight: 700; }
 @media (max-width: 700px) { .pixel-controls { grid-template-columns: 1fr; } }
 .marquee { margin-top: var(--space-md); overflow: hidden; border-radius: var(--card-radius); background: var(--card); padding: var(--space-lg) 0; mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
 .marquee-track { display: flex; width: max-content; gap: 40px; font: 600 22px/1 var(--f-pixel); white-space: nowrap; animation: marquee 40s linear infinite; }
+.marquee-track[data-paused='true'] { animation-play-state: paused; }
 .marquee-track span { display: inline-flex; gap: 10px; }
 .marquee-track b { font-weight: inherit; }
 @keyframes marquee { to { transform: translateX(-50%); } }
@@ -465,6 +483,7 @@ pre.term b { font-weight: 700; }
   position: relative; display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 0; border: 0;
   box-shadow: 1px 0 0 var(--border), 0 1px 0 var(--border); background: transparent; color: var(--foreground);
   font-size: 30px; line-height: 1; cursor: pointer; transition: background-color var(--duration-fast) var(--ease-spring);
+  content-visibility: auto; contain-intrinsic-size: auto 64px;
 }
 .g-cell:hover { background: var(--muted); }
 .g-cell[aria-selected='true'] { background: var(--accent); color: var(--on-accent); }
