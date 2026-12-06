@@ -32,6 +32,7 @@
     "typecheck": "bun run docs:check",
     "typecheck:tsc": "cd apps/docs && bun run typecheck:tsc && cd ../next-fixture && bun run typecheck:tsc",
     "test": "cd packages/npm && bun run test",
+    "coverage": "cd packages/npm && npm run coverage",
     "build": "cd packages/npm && bun run build && cd ../../apps/docs && bun run build"
   }
 }
