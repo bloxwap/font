@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import numpy as np
 
-from .preview import union, path_polys
+from .preview import union
+from .robust import _flatten_path
 
 
 def polygons(contours):
     if not contours:
         return []
-    return [p for p in path_polys(union(contours), steps=8) if len(p) >= 3]
+    return _flatten_path(union(contours), steps=8)
 
 
 def profile(polys, ys):
@@ -21,8 +22,10 @@ def profile(polys, ys):
     x1s = []
     y1s = []
     for poly in polys:
-        arr = np.asarray(poly, dtype=np.float64)
-        nxt = np.roll(arr, -1, axis=0)
+        arr = poly if isinstance(poly, np.ndarray) else np.asarray(poly, dtype=np.float64)
+        nxt = np.empty_like(arr)
+        nxt[:-1] = arr[1:]
+        nxt[-1] = arr[0]
         mask = arr[:, 1] != nxt[:, 1]
         if np.any(mask):
             x0s.append(arr[mask, 0])
@@ -35,23 +38,28 @@ def profile(polys, ys):
     ay = np.concatenate(y0s)
     bx = np.concatenate(x1s)
     by = np.concatenate(y1s)
-    dy = by - ay
-    slope = (bx - ax) / dy
+    slope = (bx - ax) / (by - ay)
     ymin_e = np.minimum(ay, by)
     ymax_e = np.maximum(ay, by)
     ya = np.asarray(ys, dtype=np.float64)[:, None]
     hit = (ymin_e <= ya) & (ya < ymax_e)
-    out = []
-    for row_hit, y in zip(hit, ys):
-        if not np.any(row_hit):
-            out.append(None)
-        else:
-            xs = ax[row_hit] + (y - ay[row_hit]) * slope[row_hit]
-            out.append((float(xs.min()), float(xs.max())))
-    return out
+    has_hit = hit.any(axis=1)
+    xs = ax + (ya - ay) * slope
+    mins = np.where(hit, xs, np.inf).min(axis=1)
+    maxs = np.where(hit, xs, -np.inf).max(axis=1)
+    return [(float(lo), float(hi)) if ok else None for ok, lo, hi in zip(has_hit, mins, maxs)]
 
 
 def bbox(polys):
+    if not polys:
+        return None
+    if isinstance(polys[0], np.ndarray):
+        allp = np.vstack(polys)
+        if not len(allp):
+            return None
+        mn = allp.min(axis=0)
+        mx = allp.max(axis=0)
+        return float(mn[0]), float(mn[1]), float(mx[0]), float(mx[1])
     xs = [p[0] for poly in polys for p in poly]
     ys = [p[1] for poly in polys for p in poly]
     if not xs:

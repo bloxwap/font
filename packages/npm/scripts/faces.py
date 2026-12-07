@@ -53,11 +53,18 @@ def face_path(face, native_root=NATIVE_ROOT):
     return native_root / face['path'].removeprefix('native/')
 
 
+def _write_if_changed(path, data):
+    raw = data.encode() if isinstance(data, str) else data
+    if path.is_file() and path.read_bytes() == raw:
+        return
+    path.write_bytes(raw)
+
+
 def web_face(task):
     path, cached = task
     if cached and cached['packageVersion'] == VERSION and cached['sha256'] == digest(path):
         return cached
-    with TTFont(path, recalcTimestamp=False) as variable:
+    with TTFont(path, recalcTimestamp=False, lazy=True) as variable:
         axes = {a.axisTag: dict(min=a.minValue, default=a.defaultValue, max=a.maxValue)
                 for a in variable['fvar'].axes}
         return metadata(path, variable, format='woff2', axes=axes,
@@ -196,10 +203,10 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
     manifest = dict(schemaVersion=1, package='@bloxwap/font', version=VERSION,
                     license='OFL-1.1', generator=GENERATOR, faces=faces)
     native_root.mkdir(parents=True, exist_ok=True)
-    (native_root / 'package.json').write_text('{"type":"commonjs"}\n')
+    _write_if_changed(native_root / 'package.json', '{"type":"commonjs"}\n')
     license_src = ROOT.parents[1] / 'LICENSE'
     if license_src.is_file():
-        (native_root / 'LICENSE').write_bytes(license_src.read_bytes())
+        _write_if_changed(native_root / 'LICENSE', license_src.read_bytes())
     by_family = defaultdict(list)
     for f in native_faces:
         by_family[Path(f['path']).parent.name].append(f)
@@ -209,12 +216,12 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
             if not entries:
                 continue
             family_dir = native_root / family
-            (family_dir / 'index.js').write_text('// Generated Metro asset map. Register before rendering.\nmodule.exports = {\n' +
+            _write_if_changed(family_dir / 'index.js', '// Generated Metro asset map. Register before rendering.\nmodule.exports = {\n' +
                 ''.join(f'  "{f["registrationName"]}": require("./{Path(f["path"]).name}"),\n' for f in entries) + '};\n')
-            (family_dir / 'index.d.ts').write_text('declare const faces: {\n' +
+            _write_if_changed(family_dir / 'index.d.ts', 'declare const faces: {\n' +
                 ''.join(f'  readonly "{f["registrationName"]}": number;\n' for f in entries) + '};\nexport = faces;\n')
     # Publish the inventory only after every worker and asset map succeeds.
-    manifest_path.write_text(json.dumps(manifest, indent=2) + '\n')
+    _write_if_changed(manifest_path, json.dumps(manifest, indent=2) + '\n')
     print(f'Manifest: {len(faces)} faces, {sum(f["bytes"] for f in faces)} bytes')
     return manifest
 

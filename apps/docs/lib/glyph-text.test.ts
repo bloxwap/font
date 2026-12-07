@@ -32,4 +32,13 @@ test('shared outlines retain separate Unicode identities and selection keys', ()
   assert.equal(glyphText(variants[1]!), 'μ');
   assert.equal(glyphLabel(variants[1]!), 'Greek small letter mu, U+03BC');
   assert.notEqual(glyphKey(variants[0]!), glyphKey(variants[1]!));
+
+  // Fallback alt array (without explicit v entries) and unencoded keys/labels.
+  const altOnly = glyphVariants([{ ...base, n: 'ohm', u: 0x2126, alt: [0x3a9] }]);
+  assert.equal(altOnly.length, 2);
+  assert.equal(altOnly[1]!.u, 0x3a9);
+  assert.equal(glyphKey({ ...base, n: 'f_i', u: null }), 'f_i:unencoded');
+  assert.equal(glyphLabel({ ...base, n: 'f_i', u: null, c: 'Ligatures', f: 'liga' }), 'f_i, ligature via liga');
+  assert.equal(glyphLabel({ ...base, n: 'a.ss01', u: null, c: 'Lowercase', f: 'ss01' }), 'a.ss01, alternate via ss01');
+  assert.equal(glyphLabel({ ...base, n: '.notdef', u: null }), '.notdef');
 });

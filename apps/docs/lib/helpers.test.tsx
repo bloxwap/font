@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { coverageHighlights } from './coverage';
+import { PRIMARY, fontStack, instanceName, shortName, weightLadder } from './families';
+import { DEFAULT_ON, FEATURE_INFO, featureDescription, featureRank, featureSample } from './features';
+import { baseOptions } from './layout.shared';
+import { QUICK_ROLL } from './number-flow';
+import { RELEASE_TAG } from './release-version';
+import { assetUrl, basePath, downloadUrl, fileUrl, productName, publicUrl, repository, siteUrl, stylesheetHref } from './site';
+import { homeSocial, socialImagePath, socialImageSegments, socialMetadata } from './social';
+
+test('coverageHighlights formats Hangul, Han, RTL/script companions, and generic scripts while skipping Common', () => {
+  const highlights = coverageHighlights({
+    coverage: {
+      codepoints: 20000,
+      blocks: [{ name: 'Hangul Syllables', start: 0xac00, end: 0xd7a3, count: 11172, assigned: 11172 }],
+      scripts: [
+        { script: 'Hangul', count: 11172 },
+        { script: 'Han', count: 6260 },
+        { script: 'Arabic', count: 400 },
+        { script: 'Hebrew', count: 110 },
+        { script: 'Armenian', count: 95 },
+        { script: 'Georgian', count: 120 },
+        { script: 'Common', count: 500 },
+        { script: 'Latin', count: 1083 },
+      ],
+    },
+  });
+  assert.deepEqual(highlights, [
+    { value: '11,172', label: 'Hangul syllables' },
+    { value: '6,260', label: 'hanzi' },
+    { value: '400', label: 'Arabic characters' },
+    { value: '110', label: 'Hebrew characters' },
+    { value: '95', label: 'Armenian characters' },
+    { value: '120', label: 'Georgian characters' },
+    { value: '1,083', label: 'Latin characters' },
+  ]);
+  assert.deepEqual(coverageHighlights({ coverage: { codepoints: 0, blocks: [], scripts: [] } }), []);
+});
+
+test('families helpers resolve short names, CSS stacks, instance names, and weight ladders', () => {
+  assert.deepEqual(PRIMARY, ['sans', 'mono', 'pixel']);
+  assert.equal(shortName('Bloxwap Sans KR'), 'Sans KR');
+  assert.equal(shortName('Custom'), 'Custom');
+
+  assert.ok(fontStack('Bloxwap Sans', 'sans').startsWith('"Bloxwap Sans", ui-rounded'));
+  assert.ok(fontStack('Bloxwap Sans KR', 'sans').startsWith('"Bloxwap Sans KR", "Bloxwap Sans", ui-rounded'));
+  assert.ok(fontStack('Bloxwap Mono JP', 'mono').startsWith('"Bloxwap Mono JP", "Bloxwap Mono", ui-monospace'));
+  assert.ok(fontStack('Bloxwap Pixel', 'pixel').startsWith('"Bloxwap Pixel", "Bloxwap Mono"'));
+  assert.ok(fontStack('Bloxwap Display', 'display').includes('ui-rounded'));
+
+  assert.equal(instanceName(undefined, 400), 'Regular');
+  assert.equal(instanceName([], 700.2), 'Bold');
+  assert.equal(instanceName([{ name: 'SemiBold Italic', coords: { wght: 600 } }], 600), 'SemiBold');
+  assert.equal(instanceName([{ name: 'Regular', coords: { wght: 400 } }], 450), '');
+
+  assert.equal(weightLadder(undefined).length, 9);
+  assert.deepEqual(
+    weightLadder([
+      { name: 'Regular', coords: { wght: 400 } },
+      { name: 'Rounded', coords: { ROND: 100 } },
+      { name: 'Bold', coords: { wght: 700.4 } },
+    ]),
+    [{ name: 'Regular', weight: 400 }, { name: 'Bold', weight: 700 }],
+  );
+});
+
+test('features helpers rank tags and build descriptions and preview samples', () => {
+  assert.ok(DEFAULT_ON.has('liga') && FEATURE_INFO.zero);
+  assert.equal(featureRank('ss01'), 0);
+  assert.equal(featureRank('kern'), 21);
+  assert.equal(featureRank('zzzz'), 99);
+
+  assert.equal(featureDescription('zero', 'Slashed Zero', '0'), FEATURE_INFO.zero!.description);
+  assert.equal(featureDescription('ss01', 'Single-storey a', 'aáàâäãåāăąæbcdef'), 'Single-storey a: changes a á à â ä ã å ā ă ą æ b.');
+  assert.equal(featureDescription('cv01', 'Alternate 1', ''), 'Alternate 1.');
+  assert.equal(featureDescription('custom', 'Custom Feature', 'x'), 'Custom Feature');
+
+  assert.equal(featureSample('zero', '0', []), FEATURE_INFO.zero!.sample);
+  assert.equal(featureSample('ss01', 'aáà', []), 'a á à');
+  assert.equal(featureSample('salt', 'abc', ['->', '=>']), '-> =>');
+  assert.equal(featureSample('salt', 'abcdef', []), 'abcdef');
+  assert.equal(featureSample('salt', '', []), '');
+});
+
+test('site, social, number-flow, release-version, and layout.shared helpers return consistent URLs and metadata', () => {
+  assert.equal(productName, 'Bloxwap Font');
+  assert.equal(QUICK_ROLL.duration, 320);
+  assert.match(RELEASE_TAG, /^v\d/);
+  assert.equal(assetUrl('/data/index.json'), `${basePath}/data/index.json`);
+  assert.ok(fileUrl('fonts/BloxwapSans/variable/BloxwapSans[wght].woff2').includes('BloxwapSans%5Bwght%5D.woff2?v='));
+  assert.ok(!fileUrl('fonts/BloxwapSans/variable/BloxwapSans[wght].woff2', { version: false }).includes('?v='));
+  assert.equal(publicUrl('bloxwap-font.css'), `${siteUrl}${basePath}/bloxwap-font.css`);
+  assert.equal(downloadUrl('downloads/BloxwapSans.zip'), `${repository}/releases/download/${RELEASE_TAG}/BloxwapSans.zip`);
+  assert.ok(stylesheetHref.includes('/bloxwap-font.css?v='));
+
+  assert.deepEqual(socialImageSegments(), ['home.png']);
+  assert.deepEqual(socialImageSegments([]), ['docs', 'index.png']);
+  assert.deepEqual(socialImageSegments(['families', 'sans']), ['docs', 'families', 'sans.png']);
+  assert.equal(socialImagePath(['usage']), '/og/docs/usage.png');
+
+  const homeMeta = socialMetadata({ ...homeSocial, path: '/', imagePath: socialImagePath() });
+  assert.equal(homeMeta.openGraph?.title, 'Bloxwap Font — Sans, Mono & Pixel typefaces');
+  const pageMeta = socialMetadata({ title: 'Usage', description: 'CSS usage', path: '/docs/usage/', imagePath: socialImagePath(['usage']) });
+  assert.equal(pageMeta.openGraph?.title, 'Usage · Bloxwap Font');
+
+  const layout = baseOptions();
+  assert.equal(layout.githubUrl, repository);
+  const navHtml = renderToStaticMarkup(<>{layout.nav?.title}</>);
+  assert.match(navHtml, /bloxwap-icon-green\.svg/);
+  assert.match(navHtml, /Font/);
+});

@@ -22,9 +22,9 @@ interface IndexedGlyph {
   label: string;
   preview: string | null;
   ch: string;
-  base: string;
-  nameLower: string;
-  descLower: string;
+  base?: string;
+  nameLower?: string;
+  descLower?: string;
 }
 
 function preview(g: Glyph): string | null {
@@ -45,9 +45,6 @@ function indexGlyph(g: Glyph): IndexedGlyph {
     label: glyphLabel(g),
     preview: preview(g),
     ch,
-    base: ch ? ch.normalize('NFD')[0] ?? '' : '',
-    nameLower: g.n.toLowerCase(),
-    descLower: g.d ? g.d.toLowerCase() : '',
   };
 }
 
@@ -78,10 +75,16 @@ function compileQuery(q: string): CompiledQuery | null {
 function matches(item: IndexedGlyph, cq: CompiledQuery): boolean {
   if (cq.isSingle) {
     // a single character: that character, its accented forms, and alternates of it
-    return item.ch === cq.q || item.base === cq.q || item.g.n === cq.q || item.g.n.startsWith(cq.dotPrefix);
+    if (item.ch === cq.q || item.g.n === cq.q || item.g.n.startsWith(cq.dotPrefix)) return true;
+    item.base ??= item.ch ? item.ch.normalize('NFD')[0] ?? '' : '';
+    return item.base === cq.q;
   }
+  item.nameLower ??= item.g.n.toLowerCase();
   if (item.nameLower.includes(cq.ql)) return true;
-  if (item.descLower && item.descLower.includes(cq.ql)) return true;
+  if (item.g.d) {
+    item.descLower ??= item.g.d.toLowerCase();
+    if (item.descLower.includes(cq.ql)) return true;
+  }
   if (item.g.u != null) {
     if (cq.hexCp !== null && cq.hexCp === item.g.u) return true;
     if (cq.decCp !== null && cq.decCp === item.g.u) return true;
@@ -159,15 +162,17 @@ export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Gly
     gridRef.current?.style.setProperty('--g-wght', String(wght));
   }, [wght]);
 
-  const categories = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of indexed) counts.set(item.g.c, (counts.get(item.g.c) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [indexed]);
-  const scripts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of indexed) counts.set(item.g.s, (counts.get(item.g.s) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const { categories, scripts } = useMemo(() => {
+    const catCounts = new Map<string, number>();
+    const scriptCounts = new Map<string, number>();
+    for (const item of indexed) {
+      catCounts.set(item.g.c, (catCounts.get(item.g.c) ?? 0) + 1);
+      scriptCounts.set(item.g.s, (scriptCounts.get(item.g.s) ?? 0) + 1);
+    }
+    return {
+      categories: [...catCounts.entries()].sort((a, b) => b[1] - a[1]),
+      scripts: [...scriptCounts.entries()].sort((a, b) => b[1] - a[1]),
+    };
   }, [indexed]);
   if (category && !categories.some(([c]) => c === category)) setCategory('');
   if (script && !scripts.some(([s]) => s === script)) setScript('');

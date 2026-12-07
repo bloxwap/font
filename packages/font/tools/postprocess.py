@@ -215,6 +215,23 @@ def _package_family_zip(args):
     return ps
 
 
+def _package_bundle_zip(args):
+    core_dirs, dst_zip, lic = args
+    with zipfile.ZipFile(dst_zip, "w", zipfile.ZIP_DEFLATED) as allzip:
+        allzip.write(lic, "Bloxwap-Fonts/OFL.txt")
+        for ps, d in core_dirs:
+            for p in sorted(d.rglob("*")):
+                if p.is_file():
+                    rel = p.relative_to(d)
+                    allzip.write(p, f"Bloxwap-Fonts/{ps}/{rel}", compress_type=_zip_compress(p))
+    return "Bloxwap-Fonts"
+
+
+def _package_zip_task(item):
+    kind, args = item
+    return _package_bundle_zip(args) if kind == "bundle" else _package_family_zip(args)
+
+
 def package():
     """Zips and web copies for the website (apps/docs/, a Fumadocs app served at /font/):
     apps/docs/public/downloads/<PS>.zip + Bloxwap-Fonts.zip, apps/docs/public/fonts/<PS>/variable/
@@ -233,18 +250,12 @@ def package():
         if not d.exists():
             continue
         present.append((ps, d))
-        zip_tasks.append((ps, d, dl / f"{ps}.zip", LICENSE))
+        zip_tasks.append(("family", (ps, d, dl / f"{ps}.zip", LICENSE)))
+    core_present = [(ps, d) for ps, d in present if ps in ALL]
+    zip_tasks.insert(0, ("bundle", (core_present, dl / "Bloxwap-Fonts.zip", LICENSE)))
     if zip_tasks:
         with ProcessPoolExecutor(max_workers=min(_jobs(), len(zip_tasks))) as ex:
-            list(ex.map(_package_family_zip, zip_tasks))
-    with zipfile.ZipFile(dl / "Bloxwap-Fonts.zip", "w", zipfile.ZIP_DEFLATED) as allzip:
-        allzip.write(LICENSE, "Bloxwap-Fonts/OFL.txt")
-        for ps, d in present:
-            if ps in ALL:
-                for p in sorted(d.rglob("*")):
-                    if p.is_file():
-                        rel = p.relative_to(d)
-                        allzip.write(p, f"Bloxwap-Fonts/{ps}/{rel}", compress_type=_zip_compress(p))
+            list(ex.map(_package_zip_task, zip_tasks))
     for ps, d in present:
         # Hosted variable WOFF2 only; static web and desktop fonts ship in the zips.
         w = public / "fonts" / ps

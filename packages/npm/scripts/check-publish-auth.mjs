@@ -49,7 +49,6 @@ export async function checkPublishAuth() {
   console.log(`npm accepted the repository NPM_TOKEN for ${name} as ${identity.username}.`);
 }
 
-/* node:coverage ignore next 2 */
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   await checkPublishAuth();
 }

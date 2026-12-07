@@ -1,8 +1,7 @@
 'use client';
 
 import { memo, useEffect, useRef, useState } from 'react';
-import { NumberFlowGroup } from '@number-flow/react';
-import { LiveNumber } from '@/components/ui/live-number';
+import { LiveNumber, LiveNumberGroup } from '@/components/ui/live-number';
 import { Switch } from '@/components/ui/controls';
 
 const TICKER: [string, string, number][] = [
@@ -97,12 +96,12 @@ export function SansSpecimen() {
     <article className="card card-price span-7" aria-label="Figures specimen">
       <p className="mono-label">BTC · Bitcoin</p>
       <p className="big-price" role="region" tabIndex={0} aria-label="Bitcoin price specimen, horizontally scrollable"><LiveNumber value={btc.px} locales="en-US" format={FIXED_2} prefix="$" /></p>
-      <NumberFlowGroup>
+      <LiveNumberGroup>
         <p className={`price-change ${delta >= 0 ? 'up' : 'dn'}`}>
           <LiveNumber value={Math.abs(delta)} locales="en-US" format={FIXED_2} prefix={sign(delta)} />{' ('}
           <LiveNumber value={Math.abs(pct)} locales="en-US" format={FIXED_2} prefix={sign(pct)} suffix="%" />{') today'}
         </p>
-      </NumberFlowGroup>
+      </LiveNumberGroup>
       <div className="fig-row" aria-hidden="true"><span>0123456789</span><span className="fig-it">0123456789</span></div>
       <div className="fig-row fig-sym" aria-hidden="true"><span>$ € £ ¥ ₿ % ‰ + − × ÷ = ≈ ≠ ≤ ≥ ← ↑ → ↓</span></div>
     </article>

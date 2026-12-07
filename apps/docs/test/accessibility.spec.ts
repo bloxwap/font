@@ -47,12 +47,14 @@ for (const width of [320, 640, 1280]) {
   });
 }
 
-test('text remains usable at 200% root font size', async ({ page }) => {
-  await page.setViewportSize({ width: 640, height: 900 });
-  await page.goto(live!);
-  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-  await expectReflow(page);
-});
+for (const path of ['', 'docs/usage/']) {
+  test(`text remains usable at 200% root font size: /${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 640, height: 900 });
+    await page.goto(new URL(path, live!).href);
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expectReflow(page);
+  });
+}
 
 test('symbol controls have meaningful names and work with the keyboard', async ({ page }) => {
   await page.goto(live!);

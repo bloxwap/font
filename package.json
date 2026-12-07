@@ -33,6 +33,7 @@
     "typecheck:tsc": "cd apps/docs && bun run typecheck:tsc && cd ../next-fixture && bun run typecheck:tsc",
     "test": "cd packages/npm && bun run test",
     "coverage": "cd packages/npm && npm run coverage",
+    "bench": "sh -c 'py=\"${FONT_PYTHON:-packages/font/.venv/bin/python}\"; [ -x \"$py\" ] || py=python3; exec \"$py\" bench/bench.py quick \"$@\"' --",
     "build": "cd packages/npm && bun run build && cd ../../apps/docs && bun run build"
   }
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import NumberFlow from '@number-flow/react';
+import { LiveNumber } from '@/components/ui/live-number';
 import { ArrowRight, Search } from 'lucide-react';
 import { EmptyState, Spinner } from '@bloxwap/hig/react/status';
 import { Surface } from '@bloxwap/hig/react/surface';
@@ -74,7 +74,7 @@ export function LanguageList({ families }: { families: LanguageFamily[] }) {
     <header className="sec-head sec-head-row">
       <div>
         <p className="eyebrow">06 — Languages</p>
-        <h2 id="lang-title"><span className="big-count">{count ? <NumberFlow value={count} locales="en-US" /> : '—'}</span> languages</h2>
+        <h2 id="lang-title"><span className="big-count">{count ? <LiveNumber value={count} locales="en-US" /> : '—'}</span> languages</h2>
         <p className="lede">{summary}</p>
       </div>
       <FamilyPicker label="Language coverage typeface" families={families} value={familyId} onChange={setFamilyId} all="All fonts" />

@@ -2,9 +2,124 @@ import { FONT_VERSION } from './font-version';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateData } from './data-validation';
-test('rejects malformed, misidentified and invalid Unicode glyph payloads', () => {
-  for (const data of [{assetVersion:FONT_VERSION,id:'sans',glyphs:{}}, {assetVersion:FONT_VERSION,id:'mono',glyphs:[]}, {assetVersion:FONT_VERSION,id:'sans',glyphs:[{n:'bad',c:'Letters',s:'Latin',a:500,u:0xd800}]}]) {
-    assert.throws(() => validateData('/data/sans.glyphs.json', data));
+
+const validGlyph = { n: 'a', c: 'Lowercase', s: 'Latin', a: 600, u: 0x61 };
+const validLanguages = {
+  assetVersion: FONT_VERSION,
+  count: 1,
+  scripts: [{ script: 'Latin', count: 1, languages: [{ iso: 'en', name: 'English', autonym: 'English', speakers: 1, alphabet: 'a' }] }],
+};
+const validFamily = {
+  assetVersion: FONT_VERSION,
+  id: 'sans',
+  axes: [{ tag: 'wght', name: 'Weight', min: 100, default: 400, max: 900 }],
+  features: [{ tag: 'liga', name: 'Standard Ligatures', chars: 'fi', sequences: ['fi'] }],
+  instances: [{ name: 'Regular', coords: { wght: 400 } }],
+  counts: { glyphs: 10, encoded: 8, features: 1, languages: 1, scripts: 1, instances: 1 },
+  coverage: { codepoints: 8, blocks: [], scripts: [] },
+  metrics: { upm: 1000, ascender: 800, descender: -200, lineGap: 0, xHeight: 500, capHeight: 700, italicAngle: 0 },
+  files: { formats: {}, web: [{ path: 'fonts/BloxwapSans/variable/BloxwapSans[wght].woff2', name: 'Regular', bytes: 1000, variable: true }], zip: null },
+  languages: { count: 1, scripts: validLanguages.scripts },
+};
+
+test('rejects non-objects, arrays, and wrong assetVersion', () => {
+  for (const bad of [null, undefined, 'str', [], { assetVersion: 'stale' }]) {
+    assert.throws(() => validateData('/data/index.json', bad), /Invalid data/);
   }
-  assert.deepEqual(validateData('/data/sans.glyphs.json', {assetVersion:FONT_VERSION,id:'sans',glyphs:[]}), {assetVersion:FONT_VERSION,id:'sans',glyphs:[]});
+});
+
+test('validates and rejects glyph payloads across all field constraints', () => {
+  const validPayload = {
+    assetVersion: FONT_VERSION,
+    id: 'sans',
+    glyphs: [
+      { ...validGlyph, alt: [0x61, 0x1f600], v: [{ u: 0x3bc, d: 'Greek small letter mu', c: 'Lowercase', s: 'Greek' }] },
+      { n: 'a.ss01', c: 'Lowercase', s: 'Latin', a: 600, u: null },
+    ],
+  };
+  assert.deepEqual(validateData('/data/sans.glyphs.json', validPayload), validPayload);
+
+  const invalidGlyphPayloads = [
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: {} },
+    { assetVersion: FONT_VERSION, id: 'mono', glyphs: [] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [null] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, n: 1 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, c: 1 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, s: 1 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, a: Number.NaN }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, u: -1 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, u: 0xd800 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, u: 0x110000 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, u: 1.5 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, alt: 'bad' }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, alt: [0xdfff] }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, v: 'bad' }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, v: [{ u: 0xd800 }] }] },
+  ];
+  for (const data of invalidGlyphPayloads) {
+    assert.throws(() => validateData('/data/sans.glyphs.json', data), /Invalid glyph data/);
+  }
+});
+
+test('validates and rejects languages.json payloads', () => {
+  assert.deepEqual(validateData('/data/languages.json', validLanguages), validLanguages);
+
+  const invalidLanguages = [
+    { assetVersion: FONT_VERSION, scripts: 'bad' },
+    { assetVersion: FONT_VERSION, scripts: [null] },
+    { assetVersion: FONT_VERSION, scripts: [{ script: 1, languages: [] }] },
+    { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: 'bad' }] },
+    { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 1, name: 'English' }] }] },
+    { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 1 }] }] },
+  ];
+  for (const data of invalidLanguages) {
+    assert.throws(() => validateData('/data/languages.json', data), /Invalid languages/);
+  }
+});
+
+test('validates and rejects family JSON payloads', () => {
+  assert.deepEqual(validateData('/data/sans.json', validFamily), validFamily);
+
+  const invalidTopLevel = [
+    { ...validFamily, id: 'mono' },
+    { ...validFamily, axes: 'bad' },
+    { ...validFamily, features: 'bad' },
+    { ...validFamily, files: null },
+    { ...validFamily, files: { web: 'bad' } },
+    { ...validFamily, metrics: null },
+    { ...validFamily, metrics: { upm: 0 } },
+    { ...validFamily, languages: null },
+  ];
+  for (const data of invalidTopLevel) {
+    assert.throws(() => validateData('/data/sans.json', data), /Invalid family:/);
+  }
+
+  const invalidFields = [
+    { ...validFamily, axes: [{ tag: 'wght', min: 500, default: 400, max: 900 }] },
+    { ...validFamily, axes: [{ tag: 'wght', min: 100, default: 950, max: 900 }] },
+    { ...validFamily, features: [{ tag: 'liga', name: 'Ligatures', chars: 'fi', sequences: [123] }] },
+    { ...validFamily, instances: 'bad' },
+    { ...validFamily, instances: [{ name: 'Regular', coords: { wght: Number.POSITIVE_INFINITY } }] },
+    { ...validFamily, counts: { glyphs: -1 } },
+    { ...validFamily, coverage: { blocks: 'bad', scripts: [] } },
+    { ...validFamily, files: { ...validFamily.files, web: [{ path: '/abs.woff2', name: 'x', bytes: 1 }] } },
+    { ...validFamily, files: { ...validFamily.files, web: [{ path: '../escape.woff2', name: 'x', bytes: 1 }] } },
+    { ...validFamily, files: { ...validFamily.files, web: [{ path: 'fonts/a.woff2', name: 'x', bytes: Number.NaN }] } },
+  ];
+  for (const data of invalidFields) {
+    assert.throws(() => validateData('/data/sans.json', data), /Invalid family fields/);
+  }
+
+  // Nested languages object must also pass languages.json validation.
+  assert.throws(
+    () => validateData('/data/sans.json', { ...validFamily, languages: { scripts: 'bad' } }),
+    /Invalid languages/,
+  );
+});
+
+test('validates and rejects index.json payloads', () => {
+  const validIndex = { assetVersion: FONT_VERSION, catalog: [], families: [] };
+  assert.deepEqual(validateData('/data/index.json', validIndex), validIndex);
+  assert.throws(() => validateData('/data/index.json', { assetVersion: FONT_VERSION, catalog: null, families: [] }), /Invalid index/);
+  assert.throws(() => validateData('/data/index.json', { assetVersion: FONT_VERSION, catalog: [], families: null }), /Invalid index/);
 });

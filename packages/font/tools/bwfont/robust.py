@@ -32,41 +32,48 @@ _bezier_basis(8)
 def _flatten_path(path: pathops.Path, steps=8):
     """pathops.Path -> list of polygons (numpy arrays)."""
     quad, cubic = _bezier_basis(steps)
-    polys, cur, last = [], [], None
+    polys, chunks, n_pts, last = [], [], 0, None
     for verb, pts in path:
         if verb == pathops.PathVerb.MOVE:
-            if len(cur) > 2:
-                polys.append(np.array(cur))
-            cur = [pts[0]]
-            last = pts[0]
+            if n_pts > 2:
+                polys.append(np.vstack(chunks))
+            p0 = pts[0]
+            chunks = [np.array((p0,), dtype=np.float64)]
+            n_pts = 1
+            last = p0
         elif verb == pathops.PathVerb.LINE:
-            cur.append(pts[0])
-            last = pts[0]
+            p0 = pts[0]
+            chunks.append(np.array((p0,), dtype=np.float64))
+            n_pts += 1
+            last = p0
         elif verb == pathops.PathVerb.QUAD:
             p0, (p1, p2) = last, pts
             if steps == 8:
-                seg = quad @ np.array((p0, p1, p2))
+                seg = quad @ np.array((p0, p1, p2), dtype=np.float64)
             else:
                 # Non-dyadic sample positions retain the original sum order.
                 seg = (quad[:, 0, None] * np.array(p0) + quad[:, 1, None] * np.array(p1)
                        + quad[:, 2, None] * np.array(p2))
-            cur.extend(map(tuple, seg))
+            chunks.append(seg)
+            n_pts += steps
             last = p2
         elif verb == pathops.PathVerb.CUBIC:
             p0, (p1, p2, p3) = last, pts
             if steps == 8:
-                seg = cubic @ np.array((p0, p1, p2, p3))
+                seg = cubic @ np.array((p0, p1, p2, p3), dtype=np.float64)
             else:
                 seg = (cubic[:, 0, None] * np.array(p0) + cubic[:, 1, None] * np.array(p1)
                        + cubic[:, 2, None] * np.array(p2) + cubic[:, 3, None] * np.array(p3))
-            cur.extend(map(tuple, seg))
+            chunks.append(seg)
+            n_pts += steps
             last = p3
         elif verb == pathops.PathVerb.CLOSE:
-            if len(cur) > 2:
-                polys.append(np.array(cur))
-            cur = []
-    if len(cur) > 2:
-        polys.append(np.array(cur))
+            if n_pts > 2:
+                polys.append(np.vstack(chunks))
+            chunks = []
+            n_pts = 0
+    if n_pts > 2:
+        polys.append(np.vstack(chunks))
     return polys
 
 
@@ -80,7 +87,7 @@ def _winding(polys, pts):
     if not polys or not len(pts):
         return np.zeros(len(pts), dtype=int)
     a = np.concatenate(polys)
-    b = np.concatenate([np.roll(p, -1, axis=0) for p in polys])
+    b = np.concatenate([np.vstack((p[1:], p[:1])) for p in polys])
     ys, inverse = np.unique(pts[:, 1], return_inverse=True)
     up = (a[:, 1][None] <= ys[:, None]) & (b[:, 1][None] > ys[:, None])
     dn = (b[:, 1][None] <= ys[:, None]) & (a[:, 1][None] > ys[:, None])
