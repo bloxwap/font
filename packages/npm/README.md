@@ -65,6 +65,12 @@ The `css/{sans,mono,pixel}-full` entries load complete core fonts for applicatio
 Weights 100–900 on one variable axis, with italics for Sans, Mono, Pixel, Armenian and Georgian. Desktop formats
 (OTF, TTF) are in the [GitHub release](https://github.com/bloxwap/font/releases/latest).
 
+## Tracking
+
+The built-in spacing is tuned for text at every weight, so use `letter-spacing: 0` for body and UI text.
+Headings can tighten slightly as size grows (never past `-0.016em`) and should ease off at heavy weights.
+See [Tracking by size](https://bloxwap.github.io/font/docs/usage#tracking-by-size) for the curve, a table and CSS tokens.
+
 ## License
 
 [SIL Open Font License 1.1](https://github.com/bloxwap/font/blob/main/LICENSE). © 2026 Bloxwap, Inc.

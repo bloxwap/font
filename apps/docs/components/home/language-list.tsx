@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LiveNumber } from '@/components/ui/live-number';
 import { ArrowRight, Search } from 'lucide-react';
@@ -28,7 +28,18 @@ export function LanguageList({ families }: { families: LanguageFamily[] }) {
   const [familyId, setFamilyId] = useState('all');
   const all = familyId === 'all';
   const meta = families.find((f) => f.id === familyId);
-  const langs = useAsync(() => (all ? loadLanguages() : loadFamily(familyId).then((d) => d?.languages ?? null)), familyId);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  const langs = useAsync(() => (all ? loadLanguages() : loadFamily(familyId).then((d) => d?.languages ?? null)), familyId, near);
+  useEffect(() => {
+    const io = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      setNear(true);
+      io.disconnect();
+    }, { rootMargin: '600px 0px' });
+    io.observe(listRef.current!);
+    return () => io.disconnect();
+  }, []);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [script, setScript] = useState('');
@@ -92,7 +103,7 @@ export function LanguageList({ families }: { families: LanguageFamily[] }) {
         {langs.scripts.map((s) => <button key={s.script} type="button" className="chip" aria-pressed={script === s.script} onClick={() => setScript(s.script)}>{s.script} <small>{fmtNum(s.count)}</small></button>)}
       </div>}
     </div>
-    <div className="l-list">
+    <div ref={listRef} className="l-list">
       {langs === undefined ? <Surface className="l-state"><Spinner label="Loading languages" /></Surface>
         : !langs || !langs.scripts.length ? <EmptyState title="No languages to show yet"
           description={!langs ? `Data for ${all ? 'the collection' : name} isn’t available yet.` : langs?.skipped ? 'Language detection was skipped for this build.' : `Hyperglot doesn’t list a complete language for ${name} yet. This list fills in automatically as coverage grows.`} />

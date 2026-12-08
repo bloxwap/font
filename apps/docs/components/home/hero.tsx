@@ -17,10 +17,10 @@ const READOUT_MS = 160;
 function AxisReadout({ bindRef }: { bindRef: { current: (axis: Axis) => void } }) {
   const [axis, setAxis] = useState<Axis>({ wght: 400, rond: null });
   useEffect(() => { bindRef.current = setAxis; }, [bindRef]);
-  return <output>
+  return <span aria-hidden="true">
     <LiveNumber value={axis.wght} transformTiming={ROLL} spinTiming={ROLL} />
     {axis.rond != null && <> · ROND <LiveNumber value={axis.rond} transformTiming={ROLL} spinTiming={ROLL} /></>}
-  </output>;
+  </span>;
 }
 
 /**
@@ -117,7 +117,7 @@ export function Hero({ version, zip, code, statsSlot }: {
         const key = `${axis.wght}:${axis.rond}`;
         if (key !== shown) { shown = key; lastReadout = now; readoutRef.current(axis); }
       }
-      if (pointer || !reduce || moving) requestAnimationFrame(frame);
+      if (!reduce || moving) requestAnimationFrame(frame);
       else running = false;
     };
     const kick = () => { if (!running) { running = true; requestAnimationFrame(frame); } };

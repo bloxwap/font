@@ -19,9 +19,9 @@ const PAGE = 480;
 interface IndexedGlyph {
   g: Glyph;
   key: string;
-  label: string;
-  preview: string | null;
   ch: string;
+  label?: string;
+  preview?: string | null;
   base?: string;
   nameLower?: string;
   descLower?: string;
@@ -38,13 +38,10 @@ function preview(g: Glyph): string | null {
 }
 
 function indexGlyph(g: Glyph): IndexedGlyph {
-  const ch = g.u != null ? String.fromCodePoint(g.u) : g.t ?? '';
   return {
     g,
     key: glyphKey(g),
-    label: glyphLabel(g),
-    preview: preview(g),
-    ch,
+    ch: g.u != null ? String.fromCodePoint(g.u) : g.t ?? '',
   };
 }
 
@@ -112,20 +109,25 @@ const GlyphGrid = memo(function GlyphGrid({
   onPick: (index: number, g: Glyph) => void;
   onShowMore: () => void;
 }) {
-  return <div ref={gridRef} className="g-grid" role="listbox" aria-label={`${familyName} glyphs`} tabIndex={0} onKeyDown={onKeyDown}
-    aria-activedescendant={hasSelected ? `glyph-${familyId}-${selIndex}` : undefined}
-    style={{ fontFamily: stack, fontWeight: 'var(--g-wght, 400)' as unknown as number, fontVariationSettings: pixel ? '"ROND" 50' : undefined }}>
-    {empty ? <div className="g-empty">{empty}</div> : list.slice(0, limit).map((item, i) => {
-      const { g, key, label, preview: p } = item;
-      return <button key={key} id={`glyph-${familyId}-${i}`} type="button" className="g-cell" role="option" tabIndex={-1}
-        aria-selected={i === selIndex} data-i={i} title={label} aria-label={label}
-        style={g.f ? { fontFeatureSettings: `"${g.f}" 1` } : undefined}
-        onClick={() => onPick(i, g)}>
-        {p != null ? p : <span className="gn">{g.n}</span>}
-        {g.f && <i className="feat-dot" aria-hidden="true" />}
-      </button>;
-    })}
-    {!empty && list.length > limit && <div className="g-more" ref={sentinelRef}>
+  return <div className="g-grid-wrap">
+    <div ref={gridRef} className="g-grid" role="listbox" aria-label={`${familyName} glyphs`} tabIndex={0} onKeyDown={onKeyDown}
+      aria-activedescendant={hasSelected ? `glyph-${familyId}-${selIndex}` : undefined}
+      style={{ fontFamily: stack, fontWeight: 'var(--g-wght, 400)' as unknown as number, fontVariationSettings: pixel ? '"ROND" 50' : undefined }}>
+      {empty ? <div className="g-empty">{empty}</div> : list.slice(0, limit).map((item, i) => {
+        const { g, key } = item;
+        const label = item.label ??= glyphLabel(g);
+        const p = item.preview === undefined ? (item.preview = preview(g)) : item.preview;
+        return <button key={key} id={`glyph-${familyId}-${i}`} type="button" className="g-cell" role="option" tabIndex={-1}
+          aria-selected={i === selIndex} data-i={i} title={label} aria-label={label}
+          style={g.f ? { fontFeatureSettings: `"${g.f}" 1` } : undefined}
+          onClick={() => onPick(i, g)}>
+          {p != null ? p : <span className="gn">{g.n}</span>}
+          {g.f && <i className="feat-dot" aria-hidden="true" />}
+        </button>;
+      })}
+      {!empty && list.length > limit && <div ref={sentinelRef} aria-hidden="true" />}
+    </div>
+    {!empty && list.length > limit && <div className="g-more">
       <Button intent="secondary" className="btn btn--sm" onClick={onShowMore}>Show more ({fmtNum(list.length - limit)} left)</Button>
     </div>}
   </div>;
@@ -311,7 +313,7 @@ function Inspector({ meta, glyph, wght, stack, pixel, onCopy, onTry, weightContr
   const y = (v: number) => (m ? ((m.ascender - v) / m.upm) * size : 0);
   const lineHeight = m ? (m.ascender - m.descender) / m.upm : 1.2;
   const unicode = glyph ? (glyph.u != null ? hex(glyph.u) : glyph.f ? `via ${glyph.f}` : '—') : '—';
-  return <aside className="g-inspect card" aria-live="polite" aria-label="Glyph details">
+  return <aside className="g-inspect card" aria-label="Glyph details">
     <button type="button" className="gi-stage" title="Click to copy" onClick={onCopy} disabled={!glyph || !glyphText(glyph)} aria-label={glyph ? `Copy ${glyphLabel(glyph)}` : 'No glyph selected'}>
       <span className="gi-box">
         <span className="gi-lines" aria-hidden="true">{guides.map(([name, v]) => <span key={name} className={`gi-line${name === 'baseline' ? ' base' : ''}`} style={{ top: `${y(v).toFixed(1)}px` }}><span>{name}</span></span>)}</span>

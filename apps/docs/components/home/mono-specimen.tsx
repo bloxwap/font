@@ -15,7 +15,7 @@ export function MonoSpecimen() {
 
     <article className="card card-term span-5" aria-label="Terminal sample">
       <div className="card-bar"><h3 className="card-title">~/bloxwap</h3><span className="mono-label">zsh</span></div>
-      <pre className="term" tabIndex={0}>
+      <pre className="term" role="region" aria-label="Terminal output, horizontally scrollable" tabIndex={0}>
         <span className="tk-p">$</span>{' bloxwap book BTC-USD --depth 4\n'}
         {'┌──────────┬─────────┬────────┐\n│ '}<b>PRICE</b>{'    │ '}<b>SIZE</b>{'    │ '}<b>SIDE</b>{'   │\n'}
         {'├──────────┼─────────┼────────┤\n'}

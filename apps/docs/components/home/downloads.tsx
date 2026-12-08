@@ -69,7 +69,7 @@ code, pre {
 function Snippet({ title, code, className }: { title: string; code: string; className?: string }) {
   return <div className={`snippet ${className ?? ''}`}>
     <div className="snippet-bar"><span className="mono-label">{title}</span><CopyTextButton text={code} ariaLabel={`Copy: ${title}`} /></div>
-    <pre className="css-code">{code}</pre>
+    <pre className="css-code" role="region" aria-label={`${title} code, horizontally scrollable`} tabIndex={0}>{code}</pre>
   </div>;
 }
 

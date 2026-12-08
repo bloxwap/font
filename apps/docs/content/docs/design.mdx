@@ -49,6 +49,8 @@ All families use 1000 units per em.
 
 Horizontal thickness is about 0.8 × the stem width + 3. Shapes widen with weight, so bold letters keep open counters.
 
+**Weight-aware spacing.** Sidebearings are set automatically from each glyph's shape, and the spacing is tuned so heavy text does not crowd. The sidebearing target stays at Regular's value all the way to Black instead of shrinking as stems thicken. The minimum sidebearing for diagonal and open-sided glyphs (`A V T Z r k` and similar shapes in other scripts) grows at heavy weights, so their ink cannot run into a neighbour. Kerning strength, and the tightest a pair may be kerned, ease off toward Black. Kern pairs are chosen by checking every master, not only Regular, so heavy weights get their own collision fixes. Tabular figures keep a minimum gap between neighbours at every weight, so runs like `11` stay legible in Black. Size-dependent tracking for headings belongs in CSS; see [Tracking by size](/docs/usage#tracking-by-size).
+
 ## Style rules
 
 1. **Rounded.** Every terminal is a round cap: no flat cuts, spurs or ink traps.

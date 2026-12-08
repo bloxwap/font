@@ -22,14 +22,15 @@ export const loadLanguages = () => load<Languages>('/data/languages.json');
 export const loadGlyphs = (id: string) => load<{ id: string; glyphs: Glyph[] }>(`/data/${id}.glyphs.json`).then((d) => d?.glyphs ?? null);
 
 /** Fetch-on-demand JSON with a loading state: undefined while loading, null when missing. */
-export function useAsync<T>(loader: () => Promise<T | null>, key: string): T | null | undefined {
+export function useAsync<T>(loader: () => Promise<T | null>, key: string, enabled = true): T | null | undefined {
   const [state, setState] = useState<{ key: string; value: T | null } | null>(null);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     loader().then((value) => { if (live) setState({ key, value }); });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, enabled]);
   return state?.key === key ? state.value : undefined;
 }
 

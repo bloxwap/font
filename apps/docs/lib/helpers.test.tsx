@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { coverageHighlights } from './coverage';
-import { PRIMARY, fontStack, instanceName, shortName, weightLadder } from './families';
+import { PRIMARY, familyLanguage, fontStack, instanceName, shortName, weightLadder } from './families';
 import { DEFAULT_ON, FEATURE_INFO, featureDescription, featureRank, featureSample } from './features';
 import { baseOptions } from './layout.shared';
 import { QUICK_ROLL } from './number-flow';
@@ -43,6 +43,14 @@ test('families helpers resolve short names, CSS stacks, instance names, and weig
   assert.deepEqual(PRIMARY, ['sans', 'mono', 'pixel']);
   assert.equal(shortName('Bloxwap Sans KR'), 'Sans KR');
   assert.equal(shortName('Custom'), 'Custom');
+  assert.equal(familyLanguage('sans-kr'), 'ko');
+  assert.equal(familyLanguage('mono-sc'), 'zh-Hans');
+  assert.equal(familyLanguage('sans-jp'), 'ja');
+  assert.equal(familyLanguage('sans-arabic'), 'ar');
+  assert.equal(familyLanguage('sans-hebrew'), 'he');
+  assert.equal(familyLanguage('sans-armenian'), 'hy');
+  assert.equal(familyLanguage('sans-georgian'), 'ka');
+  assert.equal(familyLanguage('sans'), undefined);
 
   assert.ok(fontStack('Bloxwap Sans', 'sans').startsWith('"Bloxwap Sans", ui-rounded'));
   assert.ok(fontStack('Bloxwap Sans KR', 'sans').startsWith('"Bloxwap Sans KR", "Bloxwap Sans", ui-rounded'));

@@ -49,7 +49,7 @@ export function HeroCode() {
       <span>{FILE}</span>
       <span className="code-actions"><span className="code-language">TSX</span><CopyTextButton text={`${SNIPPET}\n`} ariaLabel="Copy code" /></span>
     </figcaption>
-    <pre><code>{highlight(SNIPPET)}</code></pre>
+    <pre role="region" aria-label={`${FILE} example, horizontally scrollable`} tabIndex={0}><code>{highlight(SNIPPET)}</code></pre>
     <p className="code-status"><span aria-hidden="true" /> Bloxwap Sans and Mono on every page, in every script</p>
   </figure>;
 }

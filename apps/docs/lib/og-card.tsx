@@ -5,6 +5,7 @@ import { tokens } from '@bloxwap/hig/tokens';
 import { getTotals } from './font-data';
 import { fmtNum } from './format';
 import { socialImageSize } from './social';
+import { bwTracking } from './tracking';
 
 // Modeled on GitHub's repository cards, in dark mode (as on the sfx docs): black canvas, title, muted
 // description, the logo tile, a stats row, and the Bloxwap brand palette along the bottom. Set in
@@ -61,7 +62,7 @@ export async function renderSocialCard(options: {
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', background, color: ink, fontFamily: 'Bloxwap Sans' }}>
       <div style={{ display: 'flex', flex: 1, padding: '76px 80px 0' }}>
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, paddingRight: 64 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', fontSize, lineHeight: 1.08, letterSpacing: -2 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', fontSize, lineHeight: 1.08, letterSpacing: bwTracking(fontSize, 900) * fontSize }}>
             {options.home
               ? <><span style={{ fontWeight: 600, color: muted }}>bloxwap/</span><span style={{ fontWeight: 900 }}>font</span></>
               : <span style={{ fontWeight: 900 }}>{title}</span>}

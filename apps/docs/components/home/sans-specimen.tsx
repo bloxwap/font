@@ -36,24 +36,32 @@ export function SansSpecimen() {
 
   useEffect(() => {
     let visible = false;
-    const io = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting; });
-    io.observe(ref.current!);
+    let timer: number | null = null;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timer = window.setInterval(() => {
-      if (!visible || document.hidden) return;
-      setRows((current) => {
-        const next: Row[] = current.map((r) => (r.flash === 0 ? r : { ...r, flash: 0 }));
-        const n = 1 + Math.floor(Math.random() * 3);
-        for (let k = 0; k < n; k++) {
-          const i = Math.floor(Math.random() * next.length);
-          const r = next[i]!;
-          const step = (Math.random() - 0.48) * r.px * 0.0016;
-          next[i] = { ...r, px: Math.max(0.01, r.px + step), flash: step >= 0 ? 1 : -1, tick: r.tick + 1 };
-        }
-        return next;
-      });
-    }, reduce ? 2600 : 1100);
-    return () => { window.clearInterval(timer); io.disconnect(); };
+    const tick = () => setRows((current) => {
+      const next: Row[] = current.map((r) => (r.flash === 0 ? r : { ...r, flash: 0 }));
+      const n = 1 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < n; k++) {
+        const i = Math.floor(Math.random() * next.length);
+        const r = next[i]!;
+        const step = (Math.random() - 0.48) * r.px * 0.0016;
+        next[i] = { ...r, px: Math.max(0.01, r.px + step), flash: step >= 0 ? 1 : -1, tick: r.tick + 1 };
+      }
+      return next;
+    });
+    const sync = () => {
+      const active = visible && !document.hidden;
+      if (active && timer === null) timer = window.setInterval(tick, reduce ? 2600 : 1100);
+      else if (!active && timer !== null) { window.clearInterval(timer); timer = null; }
+    };
+    const io = new IntersectionObserver(([entry]) => { visible = entry!.isIntersecting; sync(); });
+    io.observe(ref.current!);
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      if (timer !== null) window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', sync);
+      io.disconnect();
+    };
   }, []);
 
   const btc = rows[0]!;

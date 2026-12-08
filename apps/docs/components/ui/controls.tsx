@@ -46,9 +46,9 @@ export function Switch({ label, checked, onChange, disabled, title }: {
 export interface SegOption<T extends string> { value: T; label: ReactNode; ariaLabel?: string; title?: string }
 
 /** Radio group (or tablist) of pill buttons with roving arrow-key navigation. */
-export function Segmented<T extends string>({ label, options, value, onChange, small, role = 'radio', controls, className }: {
+export function Segmented<T extends string>({ label, options, value, onChange, small, role = 'radio', controls, tabIds, className }: {
   label: string; options: SegOption<T>[]; value: T; onChange: (value: T) => void; small?: boolean;
-  role?: 'radio' | 'tab'; controls?: (value: T) => string; className?: string;
+  role?: 'radio' | 'tab'; controls?: (value: T) => string; tabIds?: (value: T) => string; className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -63,7 +63,7 @@ export function Segmented<T extends string>({ label, options, value, onChange, s
   return <div ref={ref} className={`seg${small ? ' seg--sm' : ''} ${className ?? ''}`} role={role === 'tab' ? 'tablist' : 'radiogroup'} aria-label={label} onKeyDown={onKeyDown}>
     {options.map((o) => {
       const on = o.value === value;
-      return <button key={o.value} type="button" data-value={o.value} role={role} tabIndex={on || (!options.some((option) => option.value === value) && o === options[0]) ? 0 : -1}
+      return <button key={o.value} type="button" id={tabIds?.(o.value)} data-value={o.value} role={role} tabIndex={on || (!options.some((option) => option.value === value) && o === options[0]) ? 0 : -1}
         aria-checked={role === 'radio' ? on : undefined} aria-selected={role === 'tab' ? on : undefined}
         aria-controls={controls?.(o.value)} aria-label={o.ariaLabel} title={o.title}
         onClick={() => onChange(o.value)}>{o.label}</button>;

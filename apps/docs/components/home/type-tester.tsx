@@ -5,9 +5,10 @@ import { AlignCenter, AlignLeft, AlignRight } from 'lucide-react';
 import { FamilyPicker, Range, Segmented, Switch } from '@/components/ui/controls';
 import { CopyTextButton } from '@/components/ui/copy-text-button';
 import { toast } from '@/components/ui/toast';
-import { fontStack, instanceName, weightLadder } from '@/lib/families';
+import { familyLanguage, fontStack, instanceName, weightLadder } from '@/lib/families';
 import { DEFAULT_ON, featureRank } from '@/lib/features';
 import { loadFamily, loadGlyphs, useAsync, TESTER_EVENT, type TesterRequest } from '@/lib/client-data';
+import { bwTracking } from '@/lib/tracking';
 import type { FeatureSummary, TesterFamily } from '@/lib/types';
 import { plainPaste } from './pixel-specimen';
 
@@ -158,7 +159,10 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
       const tag = request.feature;
       window.setTimeout(() => setFeatures((f) => (tag in f ? { ...f, [tag]: true } : f)), 60);
     }
-    if (scroll) document.getElementById('tester')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    if (scroll) {
+      document.getElementById('tester')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+      requestAnimationFrame(() => textRef.current?.focus({ preventScroll: true }));
+    }
   }, [byId, replaceText]);
 
   useEffect(() => {
@@ -203,6 +207,8 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
   const featureCss = Object.entries(features).filter(([tag, on]) => on !== DEFAULT_ON.has(tag)).map(([tag, on]) => `"${tag}" ${on ? 1 : 0}`).join(', ');
   const name = meta?.name ?? 'Bloxwap Sans';
   const style = meta?.style ?? 'sans';
+  const nativeLanguage = familyLanguage(meta?.id ?? '');
+  const language = lang || nativeLanguage;
   const base: CSSProperties = {
     fontFamily: fontStack(name, style), fontStyle: italic ? 'italic' : 'normal',
     fontVariationSettings: ra ? `"ROND" ${rond}` : 'normal', fontFeatureSettings: featureCss || 'normal',
@@ -251,6 +257,8 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
         <Range label="Line height" min={0.8} max={2} step={0.01} value={lh} onChange={setLh} format={LH_FORMAT} />
         <Range label="Tracking" min={-0.1} max={0.25} step={0.005} value={ls} onChange={setLs}
           format={LS_FORMAT} suffix="em" />
+        <button type="button" className="link-btn" aria-label="Auto tracking for this size and weight"
+          title="Set tracking from the Bloxwap size and weight curve" onClick={() => setLs(bwTracking(size, wght))}>Auto tracking</button>
       </div>
       <div className="t-group t-inline">
         <Switch label="Italic" checked={italic} onChange={setItalic} disabled={!meta?.hasItalic} title={meta?.hasItalic ? undefined : `${name} has no italics`} />
@@ -275,7 +283,7 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
         <label className="ctl"><span className="ctl-row"><span>Language <code>locl</code></span></span>
           <select value={lang} onChange={(e) => setLang(e.target.value)} disabled={!langOptions.length && !lang}
             title={langOptions.length ? undefined : 'No localized forms in this family'}>
-            <option value="">Default (en)</option>
+            <option value="">Default ({nativeLanguage ?? 'en'})</option>
             {langOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
         </label>
@@ -290,29 +298,29 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
 
     <div className="t-main">
       <Segmented label="Tester view" role="tab" small className="t-views" value={view} onChange={setView}
-        controls={(v) => `t-view-${v}`}
+        controls={(v) => `t-view-${v}`} tabIds={(v) => `t-tab-${v}`}
         options={[{ value: 'text', label: 'Text' }, { value: 'waterfall', label: 'Waterfall' }, { value: 'weights', label: 'Weights' }]} />
-      <div className="t-view" id="t-view-text" role="tabpanel" hidden={view !== 'text'}>
-        <div ref={textRef} className="t-text" style={textStyle} lang={lang || undefined} dir={dir} contentEditable suppressContentEditableWarning
+      <div className="t-view" id="t-view-text" role="tabpanel" aria-labelledby="t-tab-text" hidden={view !== 'text'}>
+        <div ref={textRef} className="t-text" style={textStyle} lang={language} dir={dir} contentEditable suppressContentEditableWarning
           spellCheck={false} role="textbox" aria-multiline="true" aria-label="Type tester text, editable"
           onInput={(e) => { sampleGeneration.current++; setText((e.target as HTMLDivElement).innerText.replace(/\n+$/, '')); }} onPaste={plainPaste}>{SAMPLES.pangram}</div>
       </div>
-      <div className="t-view" id="t-view-waterfall" role="tabpanel" hidden={view !== 'waterfall'}>
+      <div className="t-view" id="t-view-waterfall" role="tabpanel" aria-labelledby="t-tab-waterfall" hidden={view !== 'waterfall'}>
         <div className="waterfall">{view === 'waterfall' && WATERFALL.map((s) => <div className="wf-row" key={s}>
           <span className="mono-label">{s}px</span>
-          <div className="wf-text" lang={lang || undefined} dir={dir} style={{ ...base, fontWeight: wght, fontSize: s }}>{firstLine}</div>
+          <div className="wf-text" lang={language} dir={dir} style={{ ...base, fontWeight: wght, fontSize: s }}>{firstLine}</div>
         </div>)}</div>
       </div>
-      <div className="t-view" id="t-view-weights" role="tabpanel" hidden={view !== 'weights'}>
+      <div className="t-view" id="t-view-weights" role="tabpanel" aria-labelledby="t-tab-weights" hidden={view !== 'weights'}>
         <div className="ladder">{view === 'weights' && ladder.map((i) => <button type="button" className="ld-row" key={i.weight}
           aria-pressed={pressedWeight === i.weight} title={`Set weight to ${i.weight}`}
           onClick={() => { setWght(i.weight); setPressedWeight(i.weight); toast(`Weight set to ${i.weight}`); }}>
           <span className="mono-label">{i.weight} {i.name}</span>
-          <span className="ld-text" lang={lang || undefined} dir={dir} style={{ ...base, fontWeight: i.weight }}>{firstLine}</span>
+          <span className="ld-text" lang={language} dir={dir} style={{ ...base, fontWeight: i.weight }}>{firstLine}</span>
         </button>)}</div>
       </div>
       <div className="css-out">
-        <pre className="css-code" aria-label="CSS for this setting">{cssLines.map(([k, v], i) => <span key={k}>{i ? '\n' : ''}<span className="k">{k}</span>: {v};</span>)}</pre>
+        <pre className="css-code" role="region" aria-label="CSS for this setting, horizontally scrollable" tabIndex={0}>{cssLines.map(([k, v], i) => <span key={k}>{i ? '\n' : ''}<span className="k">{k}</span>: {v};</span>)}</pre>
         <CopyTextButton text={cssText} label="Copy CSS" />
         {lang && <p>Apply these styles to an element with <code>lang={JSON.stringify(lang)}</code>.</p>}
       </div>

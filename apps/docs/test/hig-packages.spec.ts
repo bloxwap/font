@@ -42,9 +42,19 @@ test('package CSS, HIG copy buttons and loading/empty states', async ({ page }) 
   // Link-buttons share the HIG intents.
   await expect(page.locator('.hero a.hig-button[data-intent="primary"]').first()).toBeVisible();
   await expect(page.locator('.hero a.hig-button[data-intent="secondary"]')).toBeVisible();
+  expect(await page.locator('.hero .hig-button').first().evaluate((element) => getComputedStyle(element).fontFamily)).toContain('Bloxwap Sans Fallback');
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-bloxwap-mono'))).toContain('Bloxwap Mono Fallback');
+  const monoFallbackWidths = await page.evaluate(() => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.font = '100px "Bloxwap Mono Fallback"';
+    return ['M', 'i', '0'].map((text) => context.measureText(text).width);
+  });
+  expect(new Set(monoFallbackWidths).size).toBe(1);
 
-  // Languages: the HIG EmptyState replaces the hand-built empty card.
+  // Languages: the near-viewport catalog loads, then the HIG EmptyState replaces the hand-built empty card.
   const languages = page.locator('#languages');
+  await languages.scrollIntoViewIfNeeded();
+  await expect(languages.locator('.l-card').first()).toBeVisible();
   await languages.getByRole('searchbox').fill('zzzz-no-such-language');
   await expect(languages.getByRole('heading', { name: 'No matches', exact: true })).toBeVisible();
   await expect(languages.locator('.hig-surface')).toContainText('Try another name or ISO 639-3 code.');
@@ -93,6 +103,7 @@ const docsTargets = ['#nd-subnav a', '#nd-subnav button', '#nd-sidebar a', '#nd-
 test('custom controls and docs navigation share 44px targets and visible keyboard focus', async ({ page }) => {
   await page.goto(live!);
   await expect(page.locator('.feat').first()).toBeAttached();
+  await page.locator('#languages').scrollIntoViewIfNeeded();
   await expect(page.locator('.chip').first()).toBeAttached();
   await expectTargetSizes(page, homeTargets, 44);
 
@@ -116,9 +127,14 @@ test.describe('coarse pointer', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     await page.goto(live!);
     await expect(page.locator('.feat').first()).toBeAttached();
-    await expect(page.locator('.chip').first()).toBeAttached();
+    await page.locator('#languages').scrollIntoViewIfNeeded();
+  await expect(page.locator('.chip').first()).toBeAttached();
     await expectTargetSizes(page, homeTargets, 48);
     expect((await page.getByRole('button', { name: 'Copy install command', exact: true }).boundingBox())!.height).toBe(48);
+    const controlTextSizes = await page.locator('.home select, .search-field input').evaluateAll((elements) =>
+      elements.map((element) => Number.parseFloat(getComputedStyle(element).fontSize)));
+    expect(controlTextSizes.length).toBeGreaterThan(0);
+    expect(controlTextSizes.every((size) => size >= 16)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
 
     await page.goto(new URL('docs/installation/', live!).href);

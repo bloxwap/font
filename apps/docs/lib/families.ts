@@ -11,6 +11,17 @@ const FALLBACK: Record<string, string> = {
 /** "Bloxwap Sans KR" -> "Sans KR". */
 export function shortName(name: string): string { return name.replace(/^Bloxwap /, ''); }
 
+/** Default spoken language for a companion family's native-script sample. */
+export function familyLanguage(id: string): string | undefined {
+  if (id.endsWith('-arabic')) return 'ar';
+  if (id.endsWith('-hebrew')) return 'he';
+  if (id.endsWith('-armenian')) return 'hy';
+  if (id.endsWith('-georgian')) return 'ka';
+  if (id.endsWith('-kr')) return 'ko';
+  if (id.endsWith('-sc')) return 'zh-Hans';
+  if (id.endsWith('-jp')) return 'ja';
+}
+
 /** The CSS family stack for a family: its own name, then the combined family of its style. */
 export function fontStack(name: string, style: string): string {
   const base = style === 'mono' ? '"Bloxwap Mono"' : style === 'pixel' ? '"Bloxwap Pixel"' : '"Bloxwap Sans"';

@@ -31,7 +31,9 @@ test('fonts, tester, glyph browser, languages, search and public resources', asy
   await expect(glyphs.locator('.g-cell')).toHaveCount(1);
   await expect(glyphs.locator('.gi-meta h3')).toHaveText('eacute');
 
-  // Languages: a card loads its sample into the tester.
+  // Languages: the near-viewport catalog loads, then a card loads its sample into the tester.
+  await page.locator('#languages').scrollIntoViewIfNeeded();
+  await expect(page.locator('#languages .l-card').first()).toBeVisible();
   await page.locator('#languages .l-card').first().click();
   await expect(page.locator('.t-text')).toHaveAttribute('lang', /.+/);
 
