@@ -80,6 +80,21 @@ def default_anchors(d: art.PixelDef):
 # masters
 # ---------------------------------------------------------------------------
 
+_SORTED_PIX: dict[str, tuple[list[tuple[int, int]], int, int, int, int]] = {}
+
+
+def _pix_meta(name: str, pix):
+    hit = _SORTED_PIX.get(name)
+    if hit is not None:
+        return hit
+    ordered = sorted(pix, key=lambda p: (-p[1], p[0]))
+    xs = [x for x, _ in ordered]
+    rs = [r for _, r in ordered]
+    hit = (ordered, min(xs), max(xs), min(rs), max(rs))
+    _SORTED_PIX[name] = hit
+    return hit
+
+
 def make_master(size: float, rond: int, italic: bool):
     s = size * CELL
     rho = rond / 100
@@ -88,19 +103,20 @@ def make_master(size: float, rond: int, italic: bool):
     for name in art.ORDER:
         d = art.REG[name]
         cs = []
-        for x, r in sorted(d.pix, key=lambda p: (-p[1], p[0])):
-            dx = italic_dx(r) if (italic and d.shear) else 0
-            cs.append(pixel(x + dx, r * CELL + CELL // 2, s, rho))
+        if d.pix:
+            ordered, minx, maxx, minr, maxr = _pix_meta(name, d.pix)
+            if italic and d.shear:
+                cs = [pixel(x + italic_dx(r), r * CELL + CELL // 2, s, rho) for x, r in ordered]
+            else:
+                cs = [pixel(x, r * CELL + CELL // 2, s, rho) for x, r in ordered]
         if d.shapes is not None:
             cs.extend(d.shapes(s, rho))
         o = GlyphOut(name, list(d.unicodes), contours=cs, components=list(d.comps),
                      kind="mark" if d.kind == "mark" else "base",
                      advance=0 if d.kind == "mark" else d.advance)
         if d.pix:
-            xs = [x for x, _ in d.pix]
-            rs = [r for _, r in d.pix]
-            o.ink = (min(xs) - s / 2, min(rs) * CELL + 50 - s / 2, max(xs) + s / 2, max(rs) * CELL + 50 + s / 2)
-            o.minx, o.minrow = min(xs), min(rs)
+            o.ink = (minx - s / 2, minr * CELL + 50 - s / 2, maxx + s / 2, maxr * CELL + 50 + s / 2)
+            o.minx, o.minrow = minx, minr
         else:
             o.ink = None
             o.minx, o.minrow = 300, 0
@@ -185,9 +201,7 @@ def write_ufo(path: Path, style: str, weight: int, italic: bool, size: float,
     f.lib["public.openTypeCategories"] = {n: ("mark" if outs[n].kind == "mark" else "base") for n in order}
     f.features.text = features
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        shutil.rmtree(path)
-    f.save(path)
+    f.save(path, overwrite=True, validate=False)
 
 
 def pixel_features(outs, italic):

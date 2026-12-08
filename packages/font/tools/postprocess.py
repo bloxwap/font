@@ -7,6 +7,8 @@ build/<fam>/{variable,otf,ttf}  ->  fonts/<PS>/{variable,otf,ttf,woff2,woff}
 """
 from __future__ import annotations
 
+import io
+import os
 import shutil
 import subprocess
 import sys
@@ -63,8 +65,11 @@ def process_static_ttf(args):
     f.save(out_ttf)
     if hinted:
         tmp.unlink()
-    for flavor, out in (("woff2", out_woff2), ("woff", out_woff)):
-        w = TTFont(out_ttf)
+    # Reuse the saved TTF bytes in memory (avoid re-reading from disk twice);
+    # encode WOFF before WOFF2 so WOFF2 table transforms never affect WOFF.
+    raw = out_ttf.read_bytes()
+    for flavor, out in (("woff", out_woff), ("woff2", out_woff2)):
+        w = TTFont(io.BytesIO(raw), recalcTimestamp=False)
         w.flavor = flavor
         w.save(out)
     return out_ttf.name
@@ -102,10 +107,26 @@ def process_vf(args):
     fix_common(f)
     set_overlap_flags(f)
     f.save(out_ttf)
-    w = TTFont(out_ttf)
+    w = TTFont(io.BytesIO(out_ttf.read_bytes()), recalcTimestamp=False)
     w.flavor = "woff2"
     w.save(out_woff2)
     return out_ttf.name
+
+
+def _dispatch(item):
+    kind, args = item
+    if kind == "vf":
+        return process_vf(args)
+    if kind == "otf":
+        return process_otf(args)
+    return process_static_ttf(args)
+
+
+def _jobs() -> int:
+    try:
+        return max(1, int(os.environ.get("JOBS", str(os.cpu_count() or 1))))
+    except ValueError:
+        return os.cpu_count() or 1
 
 
 def _run(fams):
@@ -131,12 +152,16 @@ def _run(fams):
         for p in sorted((b / "ttf").glob("*.ttf")):
             jobs_static.append((p, d / "ttf" / p.name, d / "woff2" / (p.stem + ".woff2"),
                                 d / "woff" / (p.stem + ".woff")))
-    with ProcessPoolExecutor() as ex:
-        for name in ex.map(process_vf, jobs_vf):
-            pass
-        for name in ex.map(process_otf, jobs_otf):
-            pass
-        for name in ex.map(process_static_ttf, jobs_static):
+    # Schedule all VF/static/OTF work in one pool sorted largest-input-first so
+    # slow CJK fonts start immediately without stage barriers between formats.
+    all_jobs = (
+        [("vf", j) for j in jobs_vf]
+        + [("static", j) for j in jobs_static]
+        + [("otf", j) for j in jobs_otf]
+    )
+    all_jobs.sort(key=lambda item: item[1][0].stat().st_size, reverse=True)
+    with ProcessPoolExecutor(max_workers=min(_jobs(), max(1, len(all_jobs)))) as ex:
+        for _ in ex.map(_dispatch, all_jobs):
             pass
     print(f"    {len(jobs_vf)} variable, {len(jobs_otf)} otf, {len(jobs_static)} ttf/woff/woff2")
 
@@ -174,6 +199,39 @@ def run(fams):
             raise
 
 
+def _zip_compress(p: Path) -> int:
+    # WOFF2 (Brotli) and WOFF (zlib) are already compressed; deflating them wastes CPU.
+    return zipfile.ZIP_STORED if p.suffix in (".woff2", ".woff") else zipfile.ZIP_DEFLATED
+
+
+def _package_family_zip(args):
+    ps, src_dir, dst_zip, lic = args
+    with zipfile.ZipFile(dst_zip, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(lic, f"{ps}/OFL.txt")
+        for p in sorted(src_dir.rglob("*")):
+            if p.is_file():
+                rel = p.relative_to(src_dir)
+                z.write(p, f"{ps}/{rel}", compress_type=_zip_compress(p))
+    return ps
+
+
+def _package_bundle_zip(args):
+    core_dirs, dst_zip, lic = args
+    with zipfile.ZipFile(dst_zip, "w", zipfile.ZIP_DEFLATED) as allzip:
+        allzip.write(lic, "Bloxwap-Fonts/OFL.txt")
+        for ps, d in core_dirs:
+            for p in sorted(d.rglob("*")):
+                if p.is_file():
+                    rel = p.relative_to(d)
+                    allzip.write(p, f"Bloxwap-Fonts/{ps}/{rel}", compress_type=_zip_compress(p))
+    return "Bloxwap-Fonts"
+
+
+def _package_zip_task(item):
+    kind, args = item
+    return _package_bundle_zip(args) if kind == "bundle" else _package_family_zip(args)
+
+
 def package():
     """Zips and web copies for the website (apps/docs/, a Fumadocs app served at /font/):
     apps/docs/public/downloads/<PS>.zip + Bloxwap-Fonts.zip, apps/docs/public/fonts/<PS>/variable/
@@ -185,21 +243,20 @@ def package():
     # companions it would exceed GitHub's 100 MB per-file limit.  Script
     # companions ship as their own zips.
     ALL = ("BloxwapSans", "BloxwapMono", "BloxwapPixel")
-    allzip = zipfile.ZipFile(dl / "Bloxwap-Fonts.zip", "w", zipfile.ZIP_DEFLATED)
-    allzip.write(LICENSE, "Bloxwap-Fonts/OFL.txt")
+    zip_tasks = []
+    present = []
     for ps in PS.values():
         d = ROOT / "fonts" / ps
         if not d.exists():
             continue
-        z = zipfile.ZipFile(dl / f"{ps}.zip", "w", zipfile.ZIP_DEFLATED)
-        z.write(LICENSE, f"{ps}/OFL.txt")
-        for p in sorted(d.rglob("*")):
-            if p.is_file():
-                rel = p.relative_to(d)
-                z.write(p, f"{ps}/{rel}")
-                if ps in ALL:
-                    allzip.write(p, f"Bloxwap-Fonts/{ps}/{rel}")
-        z.close()
+        present.append((ps, d))
+        zip_tasks.append(("family", (ps, d, dl / f"{ps}.zip", LICENSE)))
+    core_present = [(ps, d) for ps, d in present if ps in ALL]
+    zip_tasks.insert(0, ("bundle", (core_present, dl / "Bloxwap-Fonts.zip", LICENSE)))
+    if zip_tasks:
+        with ProcessPoolExecutor(max_workers=min(_jobs(), len(zip_tasks))) as ex:
+            list(ex.map(_package_zip_task, zip_tasks))
+    for ps, d in present:
         # Hosted variable WOFF2 only; static web and desktop fonts ship in the zips.
         w = public / "fonts" / ps
         if w.exists():
@@ -208,7 +265,6 @@ def package():
         for p in (d / "variable").glob("*.woff2"):
             shutil.copy2(p, w / "variable" / p.name)
         shutil.copy2(LICENSE, w / "variable" / "LICENSE")
-    allzip.close()
     shutil.copy2(LICENSE, public / "OFL.txt")
     # the two static TTFs the website's social cards are rendered with (Satori needs TTF/OTF)
     og = DOCS / "assets" / "og"

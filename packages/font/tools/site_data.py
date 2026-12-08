@@ -340,13 +340,19 @@ def gsub_map(font: TTFont, cmap: dict[int, str]) -> tuple[dict[str, tuple[str, s
                             affected.setdefault(tag, set()).add(txt)
                         if dst not in rev and dst not in reach:
                             reach[dst] = (txt, tag)
+    if not reach:
+        return {}, affected
     import io
     import uharfbuzz as hb
+    from fontTools.ttLib.sfnt import SFNTWriter
+    # Build a minimal SFNT containing only the tables HarfBuzz needs for GSUB
+    # verification, avoiding full glyf/gvar/GPOS/CFF decompilation/reserialization.
     buffer = io.BytesIO()
-    flavor = font.flavor
-    font.flavor = None
-    font.save(buffer)
-    font.flavor = flavor
+    keep = [t for t in ("head", "hhea", "maxp", "cmap", "GSUB", "GDEF") if t in font]
+    writer = SFNTWriter(buffer, len(keep), font.sfntVersion)
+    for tag in keep:
+        writer[tag] = font.getTableData(tag)
+    writer.close()
     shaper = hb.Font(hb.Face(buffer.getvalue()))
     names = font.getGlyphOrder()
     verified = {}
@@ -449,6 +455,10 @@ def category_of(cp: int) -> str:
     return "Spaces & controls"
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=None)
 def script_of(cp: int) -> str:
     try:
         name = ftu.script_name(ftu.script(chr(cp)))
@@ -512,15 +522,55 @@ def prepare_language_cache() -> None:
         warn(f"language cache unavailable ({e})")
 
 
+def _read_lang_cache(cache: Path) -> dict | None:
+    try:
+        result = json.loads(cache.read_text(encoding="utf-8"))
+        if (isinstance(result, dict) and isinstance(result.get("count"), int)
+                and isinstance(result.get("scripts"), list) and "error" not in result):
+            return result
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _write_lang_cache(cache: Path, result: dict) -> None:
+    tmp = None
+    try:
+        CACHE.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CACHE, delete=False) as output:
+            tmp = Path(output.name)
+            json.dump(result, output, ensure_ascii=False, separators=(",", ":"))
+        tmp.replace(cache)
+    except OSError as e:
+        warn(f"could not write language cache ({e})")
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+
 def languages_of(path: Path) -> dict:
     """Cache successful Hyperglot results by exact decompressed font bytes."""
     if path.suffix == '.woff2':
+        woff2_cache = None
+        try:
+            hyperglot_version = version("hyperglot")
+            with path.open("rb") as font_file:
+                w2_digest = hashlib.file_digest(font_file, "sha256").hexdigest()
+            w2_key = hashlib.sha256(f"1:woff2:{hyperglot_version}:{w2_digest}".encode()).hexdigest()
+            woff2_cache = CACHE / f"{w2_key}.json"
+            hit = _read_lang_cache(woff2_cache)
+            if hit is not None:
+                return hit
+        except (OSError, PackageNotFoundError):
+            woff2_cache = None
+        from fontTools.ttLib import woff2 as _woff2
         with tempfile.TemporaryDirectory() as temporary:
             sfnt = Path(temporary) / 'font.ttf'
-            with TTFont(path) as font:
-                font.flavor = None
-                font.save(sfnt)
-            return languages_of(sfnt)
+            _woff2.decompress(str(path), str(sfnt))
+            result = languages_of(sfnt)
+        if woff2_cache is not None and "error" not in result:
+            _write_lang_cache(woff2_cache, result)
+        return result
     cache = None
     try:
         hyperglot_version = version("hyperglot")
@@ -528,29 +578,14 @@ def languages_of(path: Path) -> dict:
             digest = hashlib.file_digest(font_file, "sha256").hexdigest()
         key = hashlib.sha256(f"1:{hyperglot_version}:{digest}".encode()).hexdigest()
         cache = CACHE / f"{key}.json"
-        try:
-            result = json.loads(cache.read_text(encoding="utf-8"))
-            if (isinstance(result, dict) and isinstance(result.get("count"), int)
-                    and isinstance(result.get("scripts"), list) and "error" not in result):
-                return result
-        except (OSError, ValueError):
-            pass
+        hit = _read_lang_cache(cache)
+        if hit is not None:
+            return hit
     except (OSError, PackageNotFoundError) as e:
         warn(f"language cache unavailable ({e})")
     result = _languages_of(path)
     if cache is not None and "error" not in result:
-        tmp = None
-        try:
-            CACHE.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=CACHE, delete=False) as output:
-                tmp = Path(output.name)
-                json.dump(result, output, ensure_ascii=False, separators=(",", ":"))
-            tmp.replace(cache)
-        except OSError as e:
-            warn(f"could not write language cache ({e})")
-        finally:
-            if tmp is not None:
-                tmp.unlink(missing_ok=True)
+        _write_lang_cache(cache, result)
     return result
 
 
@@ -648,6 +683,7 @@ def _check_languages(path: Path, checker) -> dict:
 
 # --------------------------------------------------------------------------- script coverage
 
+@lru_cache(maxsize=None)
 def _assigned(start: int, end: int) -> int:
     """Number of assigned code points in [start, end] (Unicode data from unicodedata2 if present)."""
     try:
@@ -776,8 +812,16 @@ def build_family(fid: str, stem: str, display: str, blurb: str, args) -> dict | 
     features, locl = features_of(font, affected)
     glyphs = glyphs_of(font, cmap, reach)
     langs = {"count": 0, "scripts": [], "skipped": True} if args.no_languages else languages_of(upright)
-    for iso, supported in [('cmn', not fid.endswith('-jp') and sum(script_of(cp) == 'Han' for cp in cmap) >= HAN_LANGUAGE_MIN),
-                           ('jpn', sum(script_of(cp) == 'Han' for cp in cmap) >= KANJI_LANGUAGE_MIN and sum(script_of(cp) in ('Hiragana', 'Katakana') for cp in cmap) >= 150)]:
+    han_count = 0
+    kana_count = 0
+    for cp in cmap:
+        sc = script_of(cp)
+        if sc == 'Han':
+            han_count += 1
+        elif sc in ('Hiragana', 'Katakana'):
+            kana_count += 1
+    for iso, supported in [('cmn', not fid.endswith('-jp') and han_count >= HAN_LANGUAGE_MIN),
+                           ('jpn', han_count >= KANJI_LANGUAGE_MIN and kana_count >= 150)]:
         if supported:
             row = dict(CHARACTER_LANGUAGES[iso]); script = row.pop('script')
             group = next((s for s in langs['scripts'] if s['script'] == script), None)
@@ -792,6 +836,7 @@ def build_family(fid: str, stem: str, display: str, blurb: str, args) -> dict | 
         cats[g["c"]] = cats.get(g["c"], 0) + 1
     glyph_scripts = sorted({g["s"] for g in glyphs if g["s"] != "Common"})
     fam_def = _FAMILY_DEFS[fid]
+    instances = instances_of(font)
     data = {
         "id": fid,
         "style": fam_def.style,
@@ -807,7 +852,7 @@ def build_family(fid: str, stem: str, display: str, blurb: str, args) -> dict | 
         "web": has_web(stem),
         "metrics": metrics_of(font),
         "axes": axes_of(font),
-        "instances": instances_of(font),
+        "instances": instances,
         "features": features,
         "locl": locl,
         "categories": [{"name": k, "count": v} for k, v in sorted(cats.items(), key=lambda kv: -kv[1])],
@@ -822,7 +867,7 @@ def build_family(fid: str, stem: str, display: str, blurb: str, args) -> dict | 
             "features": len([f for f in features if f["toggle"]]),
             "languages": langs.get("count", 0),
             "scripts": len(langs.get("scripts", [])),
-            "instances": len(instances_of(font)),
+            "instances": len(instances),
         },
     }
     return data
@@ -858,7 +903,7 @@ CHARACTER_LANGUAGES = {  # languages Hyperglot does not evaluate, counted from c
 _LANG_ORDER = ["sans", "mono", "pixel"]
 
 
-def totals_of(ids: list[str]) -> tuple[dict, dict]:
+def totals_of(ids: list[str], in_memory: dict[str, tuple[dict, list[dict]]] | None = None) -> tuple[dict, dict]:
     """Headline numbers for the whole collection, de-duplicated across families:
     unique characters, unique languages (Hyperglot ISO codes, plus Chinese when the
     hanzi coverage supports it — Hyperglot does not evaluate Chinese), and scripts.
@@ -875,8 +920,11 @@ def totals_of(ids: list[str]) -> tuple[dict, dict]:
     japanese = None
     ids = sorted(ids, key=lambda i: _LANG_ORDER.index(i) if i in _LANG_ORDER else len(_LANG_ORDER))
     for fid in ids:
-        meta = json.loads((DATA / f"{fid}.json").read_text(encoding="utf-8"))
-        glyphs = json.loads((DATA / f"{fid}.glyphs.json").read_text(encoding="utf-8"))["glyphs"]
+        if in_memory and fid in in_memory:
+            meta, glyphs = in_memory[fid]
+        else:
+            meta = json.loads((DATA / f"{fid}.json").read_text(encoding="utf-8"))
+            glyphs = json.loads((DATA / f"{fid}.glyphs.json").read_text(encoding="utf-8"))["glyphs"]
         fam_han = 0
         fam_kana = 0
         for g in glyphs:
@@ -950,6 +998,7 @@ def main(argv=None) -> int:
     import re
     asset_version = re.search(r"FONT_VERSION = '([^']+)'", (PUBLIC.parent / "lib/font-version.ts").read_text())[1]
     built: dict[str, dict] = {}
+    in_memory: dict[str, tuple[dict, list[dict]]] = {}
     try:
         workers = int(os.environ.get("SITE_DATA_JOBS", str(os.cpu_count() or 1)))
         if workers < 1:
@@ -984,6 +1033,7 @@ def main(argv=None) -> int:
             print(f"site_data: {display}: {c['glyphs']} glyphs ({top}), {c['features']} features, "
                   f"{c['languages']} languages in {c['scripts']} scripts -> {rel(out)}")
             built[fid] = summary(data)
+            in_memory[fid] = (data, glyphs)
 
     # Families not regenerated this run (--only) keep their previous summaries.
     old: dict = {}
@@ -1005,7 +1055,7 @@ def main(argv=None) -> int:
         ],
         "families": [built[fid] for fid in _FAMILY_DEFS if fid in built],
     }
-    index["totals"], languages = totals_of([fid for fid in _FAMILY_DEFS if fid in built])
+    index["totals"], languages = totals_of([fid for fid in _FAMILY_DEFS if fid in built], in_memory)
     languages["assetVersion"] = asset_version
     index["assetVersion"] = asset_version
     (DATA / "languages.json").write_text(json.dumps(languages, ensure_ascii=False, separators=(",", ":")),

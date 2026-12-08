@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import NumberFlow from '@number-flow/react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { LiveNumber } from '@/components/ui/live-number';
 import { Search } from 'lucide-react';
 import { Button } from '@bloxwap/hig/react/button';
 import { Spinner } from '@bloxwap/hig/react/status';
@@ -16,6 +16,17 @@ import type { GlyphFamily, Glyph } from '@/lib/types';
 /** Cells rendered per page; CJK fonts have tens of thousands of glyphs, so the grid grows on demand. */
 const PAGE = 480;
 
+interface IndexedGlyph {
+  g: Glyph;
+  key: string;
+  label: string;
+  preview: string | null;
+  ch: string;
+  base?: string;
+  nameLower?: string;
+  descLower?: string;
+}
+
 function preview(g: Glyph): string | null {
   if (g.u != null) {
     if (g.c === 'Spaces & controls') return null;
@@ -26,23 +37,99 @@ function preview(g: Glyph): string | null {
   return null;
 }
 
-function matches(g: Glyph, q: string): boolean {
-  if (!q) return true;
-  const ql = q.toLowerCase();
-  if ([...q].length === 1) {
-    // a single character: that character, its accented forms, and alternates of it
-    const ch = g.u != null ? String.fromCodePoint(g.u) : g.t ?? '';
-    return ch === q || ch.normalize('NFD')[0] === q || g.n === q || g.n.startsWith(`${q}.`);
-  }
-  if (g.n.toLowerCase().includes(ql)) return true;
-  if (g.d?.toLowerCase().includes(ql)) return true;
-  if (g.u != null) {
-    const m = ql.match(/^(?:u\+|0x|\\u)?([0-9a-f]{2,6})$/);
-    if (m && parseInt(m[1]!, 16) === g.u) return true;
-    if (/^\d+$/.test(q) && parseInt(q, 10) === g.u) return true;
-  }
-  return !!g.t && g.t === q;
+function indexGlyph(g: Glyph): IndexedGlyph {
+  const ch = g.u != null ? String.fromCodePoint(g.u) : g.t ?? '';
+  return {
+    g,
+    key: glyphKey(g),
+    label: glyphLabel(g),
+    preview: preview(g),
+    ch,
+  };
 }
+
+interface CompiledQuery {
+  q: string;
+  ql: string;
+  isSingle: boolean;
+  dotPrefix: string;
+  hexCp: number | null;
+  decCp: number | null;
+}
+
+function compileQuery(q: string): CompiledQuery | null {
+  if (!q) return null;
+  const ql = q.toLowerCase();
+  const isSingle = [...q].length === 1;
+  const m = !isSingle ? ql.match(/^(?:u\+|0x|\\u)?([0-9a-f]{2,6})$/) : null;
+  return {
+    q,
+    ql,
+    isSingle,
+    dotPrefix: `${q}.`,
+    hexCp: m ? parseInt(m[1]!, 16) : null,
+    decCp: !isSingle && /^\d+$/.test(q) ? parseInt(q, 10) : null,
+  };
+}
+
+function matches(item: IndexedGlyph, cq: CompiledQuery): boolean {
+  if (cq.isSingle) {
+    // a single character: that character, its accented forms, and alternates of it
+    if (item.ch === cq.q || item.g.n === cq.q || item.g.n.startsWith(cq.dotPrefix)) return true;
+    item.base ??= item.ch ? item.ch.normalize('NFD')[0] ?? '' : '';
+    return item.base === cq.q;
+  }
+  item.nameLower ??= item.g.n.toLowerCase();
+  if (item.nameLower.includes(cq.ql)) return true;
+  if (item.g.d) {
+    item.descLower ??= item.g.d.toLowerCase();
+    if (item.descLower.includes(cq.ql)) return true;
+  }
+  if (item.g.u != null) {
+    if (cq.hexCp !== null && cq.hexCp === item.g.u) return true;
+    if (cq.decCp !== null && cq.decCp === item.g.u) return true;
+  }
+  return !!item.g.t && item.g.t === cq.q;
+}
+
+/** Memoized grid so dragging the Weight slider never re-renders hundreds/thousands of glyph buttons. */
+const GlyphGrid = memo(function GlyphGrid({
+  gridRef, sentinelRef, familyId, familyName, stack, pixel, empty, list, limit, selIndex, hasSelected,
+  onKeyDown, onPick, onShowMore,
+}: {
+  gridRef: RefObject<HTMLDivElement | null>;
+  sentinelRef: RefObject<HTMLDivElement | null>;
+  familyId: string;
+  familyName: string;
+  stack: string;
+  pixel: boolean;
+  empty: ReactNode;
+  list: IndexedGlyph[];
+  limit: number;
+  selIndex: number;
+  hasSelected: boolean;
+  onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
+  onPick: (index: number, g: Glyph) => void;
+  onShowMore: () => void;
+}) {
+  return <div ref={gridRef} className="g-grid" role="listbox" aria-label={`${familyName} glyphs`} tabIndex={0} onKeyDown={onKeyDown}
+    aria-activedescendant={hasSelected ? `glyph-${familyId}-${selIndex}` : undefined}
+    style={{ fontFamily: stack, fontWeight: 'var(--g-wght, 400)' as unknown as number, fontVariationSettings: pixel ? '"ROND" 50' : undefined }}>
+    {empty ? <div className="g-empty">{empty}</div> : list.slice(0, limit).map((item, i) => {
+      const { g, key, label, preview: p } = item;
+      return <button key={key} id={`glyph-${familyId}-${i}`} type="button" className="g-cell" role="option" tabIndex={-1}
+        aria-selected={i === selIndex} data-i={i} title={label} aria-label={label}
+        style={g.f ? { fontFeatureSettings: `"${g.f}" 1` } : undefined}
+        onClick={() => onPick(i, g)}>
+        {p != null ? p : <span className="gn">{g.n}</span>}
+        {g.f && <i className="feat-dot" aria-hidden="true" />}
+      </button>;
+    })}
+    {!empty && list.length > limit && <div className="g-more" ref={sentinelRef}>
+      <Button intent="secondary" className="btn btn--sm" onClick={onShowMore}>Show more ({fmtNum(list.length - limit)} left)</Button>
+    </div>}
+  </div>;
+});
 
 /** Search, filter and inspect every glyph in a family, with metric guides drawn from the font's own metrics. */
 export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Glyphs' }: { families: GlyphFamily[]; initial?: string; eyebrow?: string | null }) {
@@ -50,7 +137,7 @@ export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Gly
   const [familyId, setFamilyId] = useState(byId.has(initial) ? initial : families[0]?.id ?? 'sans');
   const meta = byId.get(familyId);
   const glyphs = useAsync(() => loadGlyphs(familyId), familyId);
-  const variants = useMemo(() => glyphVariants(glyphs ?? []), [glyphs]);
+  const indexed = useMemo(() => glyphVariants(glyphs ?? []).map(indexGlyph), [glyphs]);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
   const [category, setCategory] = useState('');
@@ -70,37 +157,49 @@ export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Gly
     setSelKey(null);
   }
 
-  const categories = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const g of variants) counts.set(g.c, (counts.get(g.c) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [variants]);
-  const scripts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const g of variants) counts.set(g.s, (counts.get(g.s) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [variants]);
+  // Update grid weight via CSS custom property so scrubbing the slider never re-renders the grid.
+  useEffect(() => {
+    gridRef.current?.style.setProperty('--g-wght', String(wght));
+  }, [wght]);
+
+  const { categories, scripts } = useMemo(() => {
+    const catCounts = new Map<string, number>();
+    const scriptCounts = new Map<string, number>();
+    for (const item of indexed) {
+      catCounts.set(item.g.c, (catCounts.get(item.g.c) ?? 0) + 1);
+      scriptCounts.set(item.g.s, (scriptCounts.get(item.g.s) ?? 0) + 1);
+    }
+    return {
+      categories: [...catCounts.entries()].sort((a, b) => b[1] - a[1]),
+      scripts: [...scriptCounts.entries()].sort((a, b) => b[1] - a[1]),
+    };
+  }, [indexed]);
   if (category && !categories.some(([c]) => c === category)) setCategory('');
   if (script && !scripts.some(([s]) => s === script)) setScript('');
 
-  const list = useMemo(() => variants.filter((g) => (!category || g.c === category) && (!script || g.s === script) && matches(g, debounced)), [variants, category, script, debounced]);
+  const list = useMemo(() => {
+    const cq = compileQuery(debounced);
+    if (!category && !script && !cq) return indexed;
+    return indexed.filter((item) => (!category || item.g.c === category) && (!script || item.g.s === script) && (!cq || matches(item, cq)));
+  }, [indexed, category, script, debounced]);
   const selIndex = useMemo(() => {
-    const i = selKey ? list.findIndex((g) => glyphKey(g) === selKey) : -1;
-    return i >= 0 ? i : Math.max(0, list.findIndex((g) => g.u != null && /Lowercase|Uppercase|Letters|Hangul|Ideographs/.test(g.c)));
+    const i = selKey ? list.findIndex((item) => item.key === selKey) : -1;
+    return i >= 0 ? i : Math.max(0, list.findIndex((item) => item.g.u != null && /Lowercase|Uppercase|Letters|Hangul|Ideographs/.test(item.g.c)));
   }, [list, selKey]);
-  const selected = list[selIndex];
+  const selected = list[selIndex]?.g;
   const stack = fontStack(meta?.name ?? 'Bloxwap Sans', meta?.style ?? 'sans');
   const wa = meta?.axes.find((a) => a.tag === 'wght');
-  const pixel = meta?.axes.some((a) => a.tag === 'ROND');
+  const pixel = !!meta?.axes.some((a) => a.tag === 'ROND');
+  const hasMore = list.length > limit;
 
   // Grow the grid when its last row scrolls into view.
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel) return;
+    if (!sentinel || !hasMore) return;
     const io = new IntersectionObserver(([entry]) => { if (entry!.isIntersecting) setLimit((l) => l + PAGE); }, { root: gridRef.current, rootMargin: '200px' });
     io.observe(sentinel);
     return () => io.disconnect();
-  }, [list, limit]);
+  }, [list, hasMore]);
 
   const copy = useCallback(async (g: Glyph | undefined) => {
     if (!g) return;
@@ -109,15 +208,22 @@ export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Gly
     toast(await copyText(text) ? `Copied “${text}” ${g.u != null ? hex(g.u) : ''}` : 'Copy failed');
   }, []);
 
-  function select(i: number, scroll = true) {
-    const g = list[i];
-    if (!g) return;
-    setSelKey(glyphKey(g));
-    if (i >= limit) setLimit(Math.ceil((i + 1) / PAGE) * PAGE);
+  const select = useCallback((i: number, scroll = true) => {
+    const item = list[i];
+    if (!item) return;
+    setSelKey(item.key);
+    setLimit((l) => (i >= l ? Math.ceil((i + 1) / PAGE) * PAGE : l));
     if (scroll) requestAnimationFrame(() => gridRef.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }));
-  }
+  }, [list, setSelKey, setLimit]);
 
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+  const onPick = useCallback((i: number, g: Glyph) => {
+    select(i, false);
+    void copy(g);
+  }, [select, copy]);
+
+  const onShowMore = useCallback(() => setLimit((l) => l + PAGE * 4), [setLimit]);
+
+  const onKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
     if (!list.length) return;
     const grid = gridRef.current!;
     const first = grid.querySelector<HTMLElement>('.g-cell');
@@ -125,17 +231,19 @@ export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Gly
     const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -1e9, End: 1e9 } as Record<string, number>)[event.key];
     if (step !== undefined) { event.preventDefault(); select(Math.min(list.length - 1, Math.max(0, selIndex + step))); }
     else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void copy(selected); }
-  }
+  }, [list.length, selIndex, select, copy, selected]);
 
-  const empty = glyphs === undefined ? <Spinner label="Loading glyphs" />
-    : glyphs === null ? `Glyph data for ${meta?.name ?? 'this family'} isn’t available yet. It appears here automatically once the font is built.`
-      : !list.length ? 'No glyphs match.' : null;
+  const empty = useMemo(() => (
+    glyphs === undefined ? <Spinner label="Loading glyphs" />
+      : glyphs === null ? `Glyph data for ${meta?.name ?? 'this family'} isn’t available yet. It appears here automatically once the font is built.`
+        : !list.length ? 'No glyphs match.' : null
+  ), [glyphs, meta?.name, list.length]);
 
   return <>
     <header className="sec-head sec-head-row">
       <div>
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-        <h2 id={eyebrow ? 'glyphs-title' : undefined}>{meta ? <NumberFlow value={meta.glyphCount} locales="en-US" /> : 'All'} glyphs</h2>
+        <h2 id={eyebrow ? 'glyphs-title' : undefined}>{meta ? <LiveNumber value={meta.glyphCount} locales="en-US" /> : 'All'} glyphs</h2>
       </div>
       <FamilyPicker label="Glyph browser typeface" families={families} value={familyId} onChange={(id) => { setFamilyId(id); setSelKey(null); }} />
     </header>
@@ -158,25 +266,10 @@ export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Gly
       </label>
     </div>
     <div className="glyphs">
-      <div ref={gridRef} className="g-grid" role="listbox" aria-label={`${meta?.name ?? ''} glyphs`} tabIndex={0} onKeyDown={onKeyDown}
-        aria-activedescendant={selected ? `glyph-${familyId}-${selIndex}` : undefined}
-        style={{ fontFamily: stack, fontWeight: wght, fontVariationSettings: pixel ? '"ROND" 50' : undefined }}>
-        {empty ? <div className="g-empty">{empty}</div> : list.slice(0, limit).map((g, i) => {
-          const p = preview(g);
-          const label = glyphLabel(g);
-          return <button key={glyphKey(g)} id={`glyph-${familyId}-${i}`} type="button" className="g-cell" role="option" tabIndex={-1}
-            aria-selected={i === selIndex} data-i={i} title={label} aria-label={label}
-            style={g.f ? { fontFeatureSettings: `"${g.f}" 1` } : undefined}
-            onClick={() => { select(i, false); void copy(g); }}>
-            {p != null ? p : <span className="gn">{g.n}</span>}
-            {g.f && <i className="feat-dot" aria-hidden="true" />}
-          </button>;
-        })}
-        {!empty && list.length > limit && <div className="g-more" ref={sentinelRef}>
-          <Button intent="secondary" className="btn btn--sm" onClick={() => setLimit((l) => l + PAGE * 4)}>Show more ({fmtNum(list.length - limit)} left)</Button>
-        </div>}
-      </div>
-      <Inspector meta={meta} glyph={empty ? undefined : selected} wght={wght} stack={stack} pixel={!!pixel} onCopy={() => void copy(selected)}
+      <GlyphGrid gridRef={gridRef} sentinelRef={sentinelRef} familyId={familyId} familyName={meta?.name ?? ''}
+        stack={stack} pixel={pixel} empty={empty} list={list} limit={limit} selIndex={selIndex} hasSelected={!!selected}
+        onKeyDown={onKeyDown} onPick={onPick} onShowMore={onShowMore} />
+      <Inspector meta={meta} glyph={empty ? undefined : selected} wght={wght} stack={stack} pixel={pixel} onCopy={() => void copy(selected)}
         onTry={() => {
           if (!selected) return;
           const ch = glyphText(selected);
@@ -197,13 +290,16 @@ function Inspector({ meta, glyph, wght, stack, pixel, onCopy, onTry, weightContr
   const glyphRef = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState(180);
   const p = glyph ? preview(glyph) : null;
+  const hasPreview = p != null;
   // The guides are positioned from the font's metrics at the rendered size (180px desktop, 130px narrow).
   useLayoutEffect(() => {
+    if (!hasPreview) return;
     const measure = () => { if (glyphRef.current) setSize(parseFloat(getComputedStyle(glyphRef.current).fontSize) || 180); };
     measure();
-    window.addEventListener('resize', measure, { passive: true });
-    return () => window.removeEventListener('resize', measure);
-  }, [p]);
+    const mq = window.matchMedia('(max-width: 900px)');
+    mq.addEventListener('change', measure);
+    return () => mq.removeEventListener('change', measure);
+  }, [hasPreview]);
   const m = meta?.metrics;
   const guides: [string, number][] = [];
   if (m && p != null) {

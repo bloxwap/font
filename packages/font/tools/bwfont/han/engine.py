@@ -192,21 +192,35 @@ def parse_ids(s: str):
     return t
 
 
-def resolve(x, depth=0, stack=(), layer=None):
-    """Expand a component/char into a tree whose leaves are COMPONENTS names.
-    With a regional layer, its decompositions and '@layer' components win."""
+from functools import lru_cache
+
+
+@lru_cache(maxsize=None)
+def _resolve_cached(x: str, layer: str | None):
+    return _resolve(x, 0, (), layer)
+
+
+def _resolve(x, depth=0, stack=(), layer=None):
     if isinstance(x, tuple):
-        return (x[0], [resolve(c, depth + 1, stack, layer) for c in x[1]])
+        return (x[0], tuple(_resolve(c, depth + 1, stack, layer) for c in x[1]))
     lay = LAYERS.get(layer, {}) if layer else {}
     if layer and f"{x}@{layer}" in COMPONENTS:
         return f"{x}@{layer}"
     if x in lay and x not in stack and depth < 12:
-        return resolve(parse_ids(lay[x]), depth + 1, stack + (x,), layer)
+        return _resolve(parse_ids(lay[x]), depth + 1, stack + (x,), layer)
     if x in COMPONENTS:
         return x
     if x in DECOMP and x not in stack and depth < 12:
-        return resolve(parse_ids(DECOMP[x]), depth + 1, stack + (x,), layer)
+        return _resolve(parse_ids(DECOMP[x]), depth + 1, stack + (x,), layer)
     raise KeyError(x)
+
+
+def resolve(x, depth=0, stack=(), layer=None):
+    """Expand a component/char into a tree whose leaves are COMPONENTS names.
+    With a regional layer, its decompositions and '@layer' components win."""
+    if depth == 0 and not stack and isinstance(x, str):
+        return _resolve_cached(x, layer)
+    return _resolve(x, depth, stack, layer)
 
 
 def leaves(t):
@@ -218,6 +232,7 @@ def leaves(t):
     return out
 
 
+@lru_cache(maxsize=None)
 def _counts(name):
     """(#vertical-ish, #horizontal-ish, #strokes) of a component."""
     c = COMPONENTS[name]
@@ -400,10 +415,12 @@ def density_scale(placements, W, H):
                 d = b[2] - a[2]
                 if d < 8:
                     continue
+                if 0.6 * d / thick >= best:
+                    break
                 ov = min(a[1], b[1]) - max(a[0], b[0])
                 if ov < 0.4 * min(a[1] - a[0], b[1] - b[0]):
                     continue
-                best = min(best, 0.6 * d / thick)
+                best = 0.6 * d / thick
                 break
     # soften: per-character weight changes should stay subtle
     best = 0.35 + 0.65 * best if best < 1 else 1.0

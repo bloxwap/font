@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { preload } from 'react-dom';
 import { tokens } from '@bloxwap/hig/tokens';
 import { Provider } from '@/components/provider';
 import { basePath, fileUrl, siteUrl, stylesheetHref } from '@/lib/site';
@@ -20,10 +21,11 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
+  preload(fileUrl('fonts/BloxwapSans/variable/subsets/BloxwapSans[wght].latin.woff2'), { as: 'font', type: 'font/woff2', crossOrigin: '' });
+  preload(fileUrl('fonts/BloxwapMono/variable/subsets/BloxwapMono[wght].latin.woff2'), { as: 'font', type: 'font/woff2', crossOrigin: '' });
   return <html lang="en" suppressHydrationWarning className="dark">
     <head>
       {/* The site is set in its own fonts: the same generated stylesheet users can link (see /docs/installation). */}
-      <link rel="preload" href={fileUrl('fonts/BloxwapSans/variable/subsets/BloxwapSans[wght].latin.woff2')} as="font" type="font/woff2" crossOrigin="" />
       <link rel="stylesheet" href={stylesheetHref} />
     </head>
     <body className="flex min-h-screen flex-col antialiased">

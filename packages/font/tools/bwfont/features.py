@@ -172,10 +172,14 @@ def make_features(family, outs, italic=False):
     sub_feature("case", case_pairs)
 
     # --- small caps -------------------------------------------------------------
-    sc = _pairs({n.replace(".sc", "").lower() + ".sc" if n.endswith(".sc") else n for n in names}, ".sc")
+    sorted_names = sorted(names)
+    cp_to_glyph: dict[int, str] = {}
+    for cand, oo in outs.items():
+        for u in oo.unicodes:
+            cp_to_glyph.setdefault(u, cand)
     smcp = []
     c2sc = []
-    for n in sorted(names):
+    for n in sorted_names:
         if n.endswith(".sc"):
             base = n[:-3]
             # base is the lowercase glyph name; uppercase counterpart via unicode
@@ -185,19 +189,34 @@ def make_features(family, outs, italic=False):
                 for u in o.unicodes:
                     up = chr(u).upper()
                     if len(up) == 1:
-                        for cand, oo in outs.items():
-                            if ord(up) in oo.unicodes and ord(up) != u:
+                        up_cp = ord(up)
+                        if up_cp != u:
+                            cand = cp_to_glyph.get(up_cp)
+                            if cand is not None:
                                 c2sc.append((cand, n))
-                                break
     sub_feature("smcp", smcp)
     sub_feature("c2sc", c2sc)
 
     # --- stylistic sets / character variants ---------------------------------
+    ss_buckets: dict[str, list[tuple[str, str]]] = {}
+    cv_buckets: dict[str, list[tuple[str, str]]] = {}
+    for n in sorted_names:
+        dot = n.rfind(".")
+        if dot < 0:
+            continue
+        suf = n[dot + 1:]
+        if len(suf) == 4 and suf[2:].isdigit():
+            if suf.startswith("ss"):
+                base = n[:dot]
+                if base in names:
+                    ss_buckets.setdefault(suf, []).append((base, n))
+            elif suf.startswith("cv"):
+                base = n[:dot]
+                if base in names:
+                    cv_buckets.setdefault(suf, []).append((base, n))
     for i in range(1, 21):
         tag = f"ss{i:02d}"
-        pairs = [(n.split(".")[0] if n.count(".") == 1 else n.rsplit(".", 1)[0], n)
-                 for n in sorted(names) if n.endswith("." + tag)]
-        pairs = [(a, b) for a, b in pairs if a in names]
+        pairs = ss_buckets.get(tag)
         if pairs:
             fea.append(f"feature {tag} {{")
             if tag in SS_NAMES:
@@ -208,15 +227,14 @@ def make_features(family, outs, italic=False):
             fea.append("")
     for i in range(1, 100):
         tag = f"cv{i:02d}"
-        pairs = [(n.rsplit(".", 1)[0], n) for n in sorted(names) if n.endswith("." + tag)]
-        pairs = [(a, b) for a, b in pairs if a in names]
+        pairs = cv_buckets.get(tag)
         if pairs:
             sub_feature(tag, pairs)
 
     # --- ligatures --------------------------------------------------------------
     ligs = []
     code = []
-    for n in sorted(names):
+    for n in sorted_names:
         base = n.split(".")[0]
         if "_" in base and outs[n].kind != "mark" and not base.endswith("comb") and "comb_" not in base:
             parts = base.split("_")

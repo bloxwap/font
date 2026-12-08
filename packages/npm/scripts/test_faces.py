@@ -1,65 +1,177 @@
 """Check real binary metadata, static instances, cmap and unchanged web sources."""
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from hashlib import sha256
+from io import BytesIO
 import json
 import os
+from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from pathlib import Path
+from fontTools.misc.fixedTools import floatToFixedToFloat
+from fontTools.misc.roundTools import otRound
 from fontTools.ttLib import TTFont
 from fontTools.unicodedata import script
+from fontTools.varLib.instancer import MVAR_ENTRIES, OverlapMode, instantiateVariableFont
+from fontTools.varLib.models import normalizeLocation, piecewiseLinearMap
+from fontTools.varLib.varStore import VarStoreInstancer
 from faces import build, face_path
-from io import BytesIO
 from static_sources import load_lock, read_source, resolve_sources
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _check_face_binary(task):
+    face, source_input = task
+    with TTFont(face_path(face), recalcBBoxes=False, lazy=True) as font:
+        assert face['family'] == font['name'].getDebugName(1), face['path']
+        assert face['version'] == font['name'].getDebugName(5), face['path']
+        style = 'italic' if font['OS/2'].fsSelection & 1 else 'normal'
+        assert face['style'] == style, face['path']
+        cmap = font.getBestCmap()
+        script_tags = {script(cp) for cp in cmap}
+        expected_scripts = sorted(script_tags - {'Zyyy', 'Zinh', 'Zzzz'}) or sorted(script_tags - {'Zzzz'})
+        assert face['scripts'] == expected_scripts, face['path']
+        if face['format'] == 'ttf':
+            assert 'fvar' not in font, face['path']
+            assert face['weight'] == font['OS/2'].usWeightClass, face['path']
+            for name_id in (1, 4, 6, 16):
+                assert face['registrationName'] == font['name'].getDebugName(name_id), (face['path'], name_id)
+            family = Path(face['path']).parent.name
+            if family in ('BloxwapSans', 'BloxwapMono', 'BloxwapPixel'):
+                widths = {font['hmtx'][cmap[ord(n)]][0] for n in '0123456789'}
+                assert len(widths) == 1, (face['path'], widths)
+            assert face['source'] == source_input[3], face['path']
+            source_bytes = read_source(source_input)
+            assert face['sourceSha256'] == sha256(source_bytes).hexdigest(), face['path']
+            with TTFont(BytesIO(source_bytes), recalcBBoxes=False, lazy=True) as source:
+                assert face['sourceWeight'] == source['OS/2'].usWeightClass, face['path']
+                assert font.getGlyphOrder() == source.getGlyphOrder(), face['path']
+                for table in ('glyf', 'hmtx', 'cmap', 'fpgm', 'prep', 'cvt '):
+                    if table in source:
+                        assert font.getTableData(table) == source.getTableData(table), (face['path'], table)
+                assert cmap == source.getBestCmap(), face['path']
+                for table in ('GSUB', 'GPOS'):
+                    if table in source:
+                        assert ([r.ScriptTag for r in font[table].table.ScriptList.ScriptRecord]
+                                == [r.ScriptTag for r in source[table].table.ScriptList.ScriptRecord]), (face['path'], table)
+                        assert ([r.FeatureTag for r in font[table].table.FeatureList.FeatureRecord]
+                                == [r.FeatureTag for r in source[table].table.FeatureList.FeatureRecord]), (face['path'], table)
+        else:
+            assert face['weight'] == [font['fvar'].axes[0].minValue, font['fvar'].axes[0].maxValue], face['path']
+            # Packaging only renames paths; it must not rewrite variable font bytes.
+            family = Path(face['path']).parent.name
+            source_dir = ROOT.parents[1] / 'apps/docs/public/fonts' / family / 'variable'
+            original = (list((source_dir / 'subsets').glob(f'*.{face["subset"]}.woff2'))
+                        if 'subset' in face else list(source_dir.glob('*.woff2')))
+            matches = [p for p in original if ('-Italic' in p.name) == (face['style'] == 'italic')]
+            assert (ROOT / face['path']).read_bytes() == matches[0].read_bytes(), face['path']
+    return face['path']
+
+
+def _variable_metrics_at(varfont, location):
+    """Evaluate exact instanced cmap, advances, head/hhea/OS/2 metrics at location.
+
+    Uses HVAR + MVAR variation stores directly (matching instantiateVariableFont
+    with F2Dot14 normalized coordinates) to avoid interpolating every glyf outline
+    when only metrics and coverage are verified; falls back to full instancing if
+    HVAR is absent.
+    """
+    if 'HVAR' not in varfont:
+        inst = instantiateVariableFont(
+            varfont, dict(location), inplace=False, optimize=False,
+            overlap=OverlapMode.KEEP_AND_DONT_SET_FLAGS,
+        )
+        cmap = inst.getBestCmap()
+        advances = {g: inst['hmtx'][g][0] for g in set(cmap.values())}
+        hhea = {attr: getattr(inst['hhea'], attr) for attr in ('ascent', 'descent', 'lineGap')}
+        os2 = {attr: getattr(inst['OS/2'], attr)
+               for attr in ('sTypoAscender', 'sTypoDescender', 'sTypoLineGap', 'usWinAscent', 'usWinDescent')}
+        return cmap, advances, inst['head'].unitsPerEm, hhea, os2
+
+    fvar_axes = varfont['fvar'].axes
+    axes_dict = {a.axisTag: (a.minValue, a.defaultValue, a.maxValue) for a in fvar_axes}
+    norm = normalizeLocation(dict(location), axes_dict)
+    if 'avar' in varfont:
+        for tag, segs in varfont['avar'].segments.items():
+            if tag in norm and segs:
+                norm[tag] = piecewiseLinearMap(norm[tag], segs)
+    norm = {k: floatToFixedToFloat(v, 14) for k, v in norm.items()}
+
+    cmap = varfont.getBestCmap()
+    hvar = varfont['HVAR'].table
+    hinst = VarStoreInstancer(hvar.VarStore, fvar_axes, norm)
+    adv_map = hvar.AdvWidthMap.mapping if hvar.AdvWidthMap else None
+    hmtx = varfont['hmtx'].metrics
+    glyph_ids = None if adv_map is not None else {g: i for i, g in enumerate(varfont.getGlyphOrder())}
+    advances = {}
+    for gname in set(cmap.values()):
+        var_idx = adv_map[gname] if adv_map is not None else glyph_ids[gname]
+        advances[gname] = max(0, hmtx[gname][0] + otRound(hinst[var_idx]))
+
+    hhea = {attr: getattr(varfont['hhea'], attr) for attr in ('ascent', 'descent', 'lineGap')}
+    os2 = {attr: getattr(varfont['OS/2'], attr)
+           for attr in ('sTypoAscender', 'sTypoDescender', 'sTypoLineGap', 'usWinAscent', 'usWinDescent')}
+    synced = ([os2['sTypoAscender'], os2['sTypoDescender'], os2['sTypoLineGap']]
+              == [hhea['ascent'], hhea['descent'], hhea['lineGap']])
+    if 'MVAR' in varfont:
+        mvar = varfont['MVAR'].table
+        minst = VarStoreInstancer(mvar.VarStore, fvar_axes, norm)
+        for rec in mvar.ValueRecord:
+            if rec.ValueTag in MVAR_ENTRIES:
+                tbl, attr = MVAR_ENTRIES[rec.ValueTag]
+                delta = otRound(minst[rec.VarIdx])
+                if tbl == 'OS/2' and attr in os2:
+                    os2[attr] += delta
+                elif tbl == 'hhea' and attr in hhea:
+                    hhea[attr] += delta
+        if synced:
+            hhea['ascent'] = os2['sTypoAscender']
+            hhea['descent'] = os2['sTypoDescender']
+            hhea['lineGap'] = os2['sTypoLineGap']
+    return cmap, advances, varfont['head'].unitsPerEm, hhea, os2
+
+
+def _check_variable_group(task):
+    variable_rel, group_items = task
+    variable = ROOT / variable_rel
+    with TTFont(variable, recalcBBoxes=False, lazy=True) as source:
+        for face, source_input in group_items:
+            location = tuple(sorted((tag, value) for tag, value in face['axes'].items()))
+            inst_cmap, inst_adv, inst_upm, inst_hhea, inst_os2 = _variable_metrics_at(source, location)
+            static_bytes = read_source(source_input)
+            with TTFont(BytesIO(static_bytes), recalcBBoxes=False, lazy=True) as static:
+                static_cmap = static.getBestCmap()
+                assert inst_cmap.keys() == static_cmap.keys(), face['path']
+                static_hmtx = static['hmtx'].metrics
+                for cp, inst_g in inst_cmap.items():
+                    diff = abs(inst_adv[inst_g] - static_hmtx[static_cmap[cp]][0])
+                    assert diff <= 1, f'{face["path"]} U+{cp:04X}: {inst_adv[inst_g]} vs {static_hmtx[static_cmap[cp]][0]}'
+                assert inst_upm == static['head'].unitsPerEm, face['path']
+                for attr in ('ascent', 'descent', 'lineGap'):
+                    assert inst_hhea[attr] == getattr(static['hhea'], attr), (face['path'], attr)
+                for attr in ('sTypoAscender', 'sTypoDescender', 'sTypoLineGap', 'usWinAscent', 'usWinDescent'):
+                    assert inst_os2[attr] == getattr(static['OS/2'], attr), (face['path'], attr)
+    return len(group_items)
 
 
 class BuiltFaces(unittest.TestCase):
     def test_all_binary_metadata_and_coverage(self):
         manifest = json.loads((ROOT / 'manifest.json').read_text())
         sources = resolve_sources()
+        tasks = []
         for face in manifest['faces']:
-            with self.subTest(path=face['path']):
-                font = TTFont(face_path(face), recalcBBoxes=False)
-                self.assertEqual(face['family'], font['name'].getDebugName(1))
-                self.assertEqual(face['version'], font['name'].getDebugName(5))
-                self.assertEqual(face['style'], 'italic' if font['OS/2'].fsSelection & 1 else 'normal')
-                script_tags = {script(cp) for cp in font.getBestCmap()}
-                self.assertEqual(face['scripts'], sorted(script_tags - {'Zyyy', 'Zinh', 'Zzzz'}) or sorted(script_tags - {'Zzzz'}))
-                if face['format'] == 'ttf':
-                    self.assertNotIn('fvar', font)
-                    self.assertEqual(face['weight'], font['OS/2'].usWeightClass)
-                    for name_id in [1, 4, 6, 16]:
-                        self.assertEqual(face['registrationName'], font['name'].getDebugName(name_id))
-                    if Path(face['path']).parent.name in ['BloxwapSans', 'BloxwapMono', 'BloxwapPixel']:
-                        cmap = font.getBestCmap()
-                        self.assertEqual(len({font['hmtx'][cmap[ord(n)]][0] for n in '0123456789'}), 1)
-                    family = Path(face['path']).parent.name
-                    source_input = sources[family, Path(face['source'].split('@')[0]).name]
-                    self.assertEqual(face['source'], source_input[3])
-                    source_bytes = read_source(source_input)
-                    source = TTFont(BytesIO(source_bytes), recalcBBoxes=False)
-                    self.assertEqual(face['sourceWeight'], source['OS/2'].usWeightClass)
-                    from hashlib import sha256
-                    self.assertEqual(face['sourceSha256'], sha256(source_bytes).hexdigest())
-                    self.assertEqual(font.getGlyphOrder(), source.getGlyphOrder())
-                    for table in ['glyf', 'hmtx', 'cmap', 'fpgm', 'prep', 'cvt ']:
-                        if table in source:
-                            self.assertEqual(font[table].compile(font), source[table].compile(source), table)
-                    self.assertEqual(font.getBestCmap(), source.getBestCmap())
-                    for table in ['GSUB', 'GPOS']:
-                        if table in source:
-                            self.assertEqual([r.ScriptTag for r in font[table].table.ScriptList.ScriptRecord],
-                                             [r.ScriptTag for r in source[table].table.ScriptList.ScriptRecord])
-                            self.assertEqual([r.FeatureTag for r in font[table].table.FeatureList.FeatureRecord],
-                                             [r.FeatureTag for r in source[table].table.FeatureList.FeatureRecord])
-                else:
-                    self.assertEqual(face['weight'], [font['fvar'].axes[0].minValue,font['fvar'].axes[0].maxValue])
-                    # Packaging only renames paths; it must not rewrite variable font bytes.
-                    family = Path(face['path']).parent.name
-                    source_dir = ROOT.parents[1] / 'apps/docs/public/fonts' / family / 'variable'
-                    original = list((source_dir / 'subsets').glob(f'*.{face["subset"]}.woff2')) if 'subset' in face else list(source_dir.glob('*.woff2'))
-                    matches = [p for p in original if ('-Italic' in p.name) == (face['style'] == 'italic')]
-                    self.assertEqual((ROOT / face['path']).read_bytes(), matches[0].read_bytes())
+            source_input = None
+            if face['format'] == 'ttf':
+                family = Path(face['path']).parent.name
+                source_input = sources[family, Path(face['source'].split('@')[0]).name]
+            tasks.append((face, source_input))
+        # Schedule largest faces first (LPT) so slow CJK/Hangul TTFs start immediately.
+        tasks.sort(key=lambda t: face_path(t[0]).stat().st_size, reverse=True)
+        workers = min(os.cpu_count() or 1, max(1, len(tasks)))
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            checked = list(pool.map(_check_face_binary, tasks, chunksize=1))
+        self.assertEqual(len(checked), len(manifest['faces']))
 
     def test_static_sources_match_variable_instances(self):
         """Pinned static WOFF2s are the same build as the committed variable fonts.
@@ -67,38 +179,20 @@ class BuiltFaces(unittest.TestCase):
         Glyph order can differ by one (a static may keep an extra unencoded glyph).
         Coverage, advances and vertical metrics still have to agree.
         """
-        from fontTools.varLib.instancer import OverlapMode, instantiateVariableFont
         manifest = json.loads((ROOT / 'manifest.json').read_text())
         sources = resolve_sources()
-        cache_key = None
-        cached = None
-        natives = [f for f in manifest['faces'] if f['format'] == 'ttf']
-        for face in natives:
-            with self.subTest(path=face['path']):
-                variable = ROOT / face['variableSource']
-                location = tuple(sorted((tag, value) for tag, value in face['axes'].items()))
-                key = (face['variableSource'], location)
-                if key != cache_key:
-                    with TTFont(variable, recalcBBoxes=False) as source:
-                        cached = instantiateVariableFont(
-                            source, dict(location), inplace=False, optimize=False,
-                            overlap=OverlapMode.KEEP_AND_DONT_SET_FLAGS)
-                    cache_key = key
-                family = Path(face['path']).parent.name
-                static_bytes = read_source(sources[family, Path(face['source'].split('@')[0]).name])
-                static = TTFont(BytesIO(static_bytes), recalcBBoxes=False)
-                inst_cmap = cached.getBestCmap()
-                static_cmap = static.getBestCmap()
-                self.assertEqual(inst_cmap.keys(), static_cmap.keys())
-                for cp in inst_cmap:
-                    self.assertAlmostEqual(
-                        cached['hmtx'][inst_cmap[cp]][0], static['hmtx'][static_cmap[cp]][0], delta=1,
-                        msg=f'U+{cp:04X}')
-                self.assertEqual(cached['head'].unitsPerEm, static['head'].unitsPerEm)
-                for attr in ('ascent', 'descent', 'lineGap'):
-                    self.assertEqual(getattr(cached['hhea'], attr), getattr(static['hhea'], attr), attr)
-                for attr in ('sTypoAscender', 'sTypoDescender', 'sTypoLineGap', 'usWinAscent', 'usWinDescent'):
-                    self.assertEqual(getattr(cached['OS/2'], attr), getattr(static['OS/2'], attr), attr)
+        by_variable = defaultdict(list)
+        for face in manifest['faces']:
+            if face['format'] != 'ttf':
+                continue
+            family = Path(face['path']).parent.name
+            source_input = sources[family, Path(face['source'].split('@')[0]).name]
+            by_variable[face['variableSource']].append((face, source_input))
+        tasks = sorted(by_variable.items(), key=lambda kv: -len(kv[1]))
+        workers = min(os.cpu_count() or 1, max(1, len(tasks)))
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            counts = list(pool.map(_check_variable_group, tasks))
+        self.assertEqual(sum(counts), sum(len(items) for _, items in tasks))
 
 
 class ParallelFaces(unittest.TestCase):
@@ -141,7 +235,6 @@ class ParallelFaces(unittest.TestCase):
 
 class StaticSources(unittest.TestCase):
     def test_dist_precedence_and_verified_zip_fallback(self):
-        from hashlib import sha256
         from unittest.mock import patch
         from zipfile import ZipFile
         from static_sources import fetch_zip

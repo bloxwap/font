@@ -69,20 +69,36 @@ function familyOption(meta: FamilyMeta): FamilyOption {
   return { id: meta.id, name: meta.name, style: meta.style, companion: meta.companion };
 }
 
+const instanceListCache = new Map<string, WeightInstance[]>();
+
 function weightInstances(meta: FamilyMeta): WeightInstance[] {
-  return meta.instances.map((i): WeightInstance => ({ name: i.name, coords: i.coords.wght == null ? {} : { wght: i.coords.wght } }));
+  const list = meta.instances.map((i): WeightInstance => ({ name: i.name, coords: i.coords.wght == null ? {} : { wght: i.coords.wght } }));
+  const key = JSON.stringify(list);
+  let shared = instanceListCache.get(key);
+  if (!shared) {
+    shared = list;
+    instanceListCache.set(key, shared);
+  }
+  return shared;
 }
 
+const testerAxisCache = new Map<string, { tag: string; min: number; default: number; max: number }[]>();
+const glyphAxisCache = new Map<string, { tag: string; min: number; max: number }[]>();
+
 export function toTesterFamilies(metas: FamilyMeta[]): TesterFamily[] {
-  // Companion families often share feature controls. Shared references let Flight send each list once.
+  // Companion families share feature, instance, and axis lists. Shared references let Flight send each list once.
   const featureLists = new Map<string, FeatureSummary[]>();
   return metas.map((meta) => {
     const features = meta.features.map(({ tag, name, label }) => ({ tag, label: label || (name !== tag ? name : '') }));
     const key = JSON.stringify(features);
     if (!featureLists.has(key)) featureLists.set(key, features);
+    const axes = meta.axes.map(({ tag, min, default: value, max }) => ({ tag, min, default: value, max }));
+    const axesKey = JSON.stringify(axes);
+    let sharedAxes = testerAxisCache.get(axesKey);
+    if (!sharedAxes) { sharedAxes = axes; testerAxisCache.set(axesKey, sharedAxes); }
     return {
       ...familyOption(meta), hasItalic: meta.hasItalic,
-      axes: meta.axes.map(({ tag, min, default: value, max }) => ({ tag, min, default: value, max })),
+      axes: sharedAxes,
       instances: weightInstances(meta), features: featureLists.get(key)!,
       languages: [...new Set(meta.locl.map((l) => l.lang))],
       scripts: meta.companion ? meta.coverage.scripts.map((s) => s.script) : [],
@@ -92,9 +108,13 @@ export function toTesterFamilies(metas: FamilyMeta[]): TesterFamily[] {
 
 export function toGlyphFamily(meta: FamilyMeta): GlyphFamily {
   const { upm, ascender, descender, xHeight, capHeight } = meta.metrics;
+  const axes = meta.axes.map(({ tag, min, max }) => ({ tag, min, max }));
+  const axesKey = JSON.stringify(axes);
+  let sharedAxes = glyphAxisCache.get(axesKey);
+  if (!sharedAxes) { sharedAxes = axes; glyphAxisCache.set(axesKey, sharedAxes); }
   return {
     ...familyOption(meta), glyphCount: meta.counts.glyphs,
-    axes: meta.axes.map(({ tag, min, max }) => ({ tag, min, max })),
+    axes: sharedAxes,
     instances: weightInstances(meta), metrics: { upm, ascender, descender, xHeight, capHeight },
   };
 }
@@ -103,10 +123,15 @@ export function toLanguageFamily(meta: FamilyMeta): LanguageFamily {
   return { ...familyOption(meta), highlights: coverageHighlights(meta) };
 }
 
+const publicCache = new Map<string, string | null>();
+
 /** Read a file from public/ (OFL.txt, bloxwap-font.css) at build time. */
 export function readPublic(name: string): string | null {
+  if (publicCache.has(name)) return publicCache.get(name)!;
   const path = join(process.cwd(), 'public', name);
-  return existsSync(path) ? readFileSync(path, 'utf8') : null;
+  const value = existsSync(path) ? readFileSync(path, 'utf8') : null;
+  publicCache.set(name, value);
+  return value;
 }
 
 /** Headline numbers for the whole collection (de-duplicated across families by site_data.py). */

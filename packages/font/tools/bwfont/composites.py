@@ -142,6 +142,14 @@ def glyph_name(cp: int) -> str:
     return f"uni{cp:04X}" if cp <= 0xFFFF else f"u{cp:05X}"
 
 
+from functools import lru_cache
+
+
+@lru_cache(maxsize=None)
+def _nfd(cp: int) -> str:
+    return unicodedata.normalize("NFD", chr(cp))
+
+
 def recipe_for(cp: int, have, is_case_base):
     """Return a recipe for codepoint cp given the set of available glyph
     names, or None.  `is_case_base(name)` tells if marks should use .case."""
@@ -156,8 +164,7 @@ def recipe_for(cp: int, have, is_case_base):
     if cp in GREEK_TONOS_CAPS:
         base = GREEK_TONOS_CAPS[cp]
         return [(base, None), ("tonoscomb", "tonos_left")] if base in have else None
-    ch = chr(cp)
-    nfd = unicodedata.normalize("NFD", ch)
+    nfd = _nfd(cp)
     if len(nfd) < 2:
         return _sequence(cp, have)
     base_cp = ord(nfd[0])
@@ -266,8 +273,11 @@ TARGET_RANGES = [
 ]
 
 
+@lru_cache(maxsize=1)
 def target_codepoints():
-    for a, b in TARGET_RANGES:
-        for cp in range(a, b + 1):
-            if unicodedata.category(chr(cp)) not in ("Cn", "Co", "Cs"):
-                yield cp
+    return tuple(
+        cp
+        for a, b in TARGET_RANGES
+        for cp in range(a, b + 1)
+        if unicodedata.category(chr(cp)) not in ("Cn", "Co", "Cs")
+    )

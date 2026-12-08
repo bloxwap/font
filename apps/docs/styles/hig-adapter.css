@@ -1,18 +1,17 @@
 /* Host aliases onto the HIG semantic variables from @bloxwap/hig/tokens/css. Fumadocs owns routing/search. */
 :root {
-  /* Keep the docs' existing comfortable 48px buttons on the published HIG role. */
-  --hig-button: var(--hig-control);
+  --control-target: var(--hig-button);
   --bloxwap-green: var(--hig-action); --bloxwap-blue: var(--hig-info);
   --bloxwap-black: var(--hig-background);
   --background: var(--hig-background); --foreground: var(--hig-text);
   --card: var(--hig-surface); --muted: var(--hig-nested);
   --muted-foreground: var(--hig-muted); --faint: var(--hig-faint);
-  --border: var(--hig-nested); --border-strong: var(--hig-border);
+  --border: var(--hig-border); --border-strong: var(--hig-border);
   --popover: var(--hig-surface); --popover-foreground: var(--hig-text);
   --accent: var(--hig-action); --accent-ink: var(--hig-focus); --on-accent: var(--hig-onAction);
   --up: var(--hig-positive); --down: var(--hig-negative); --wip: var(--hig-warning);
   --guide: color-mix(in srgb, var(--hig-action) 35%, transparent);
-  --radius: 0.625rem;
+  --radius: var(--hig-radius-lg);
   --code-string: var(--hig-action);
   --code-number: color-mix(in oklab, var(--hig-info) 60%, var(--hig-text));
   --code-type: var(--code-number);

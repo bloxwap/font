@@ -2,6 +2,7 @@
  * Generated documentation blocks. Server components: they read public/data/*.json at build time
  * (lib/font-data.ts), so every number in the docs is the number in the fonts that ship with the site.
  */
+import { CodeBlock, Pre } from 'fumadocs-ui/components/codeblock';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import type { CSSProperties } from 'react';
 import { getCatalog, getCatalogEntry, getFamily, getIndex, getMetas, getReadyFamilies, readPublic, toGlyphFamily } from '@/lib/font-data';
@@ -13,6 +14,7 @@ import type { FamilyData } from '@/lib/types';
 import { GlyphBrowser } from '@/components/home/glyph-browser';
 import { FamilySpecimenClient } from './family-specimen';
 import { InDevelopmentCallout } from './in-development';
+import { LazyLanguageSupport } from './lazy-language-support';
 
 const PACK_LABEL: Record<string, string> = {
   core: 'Latin, Greek, Cyrillic and symbols', arabic: 'Arabic', hangul: 'Korean Hangul', han: 'Simplified Chinese hanzi', cjk: 'CJK punctuation and symbols',
@@ -171,14 +173,7 @@ export function LanguageSupport({ id }: { id?: string }) {
     return <p>{data.languages.skipped ? 'Language detection was skipped for this build. ' : 'Hyperglot does not list a complete language for this build yet. '}
       {highlights.length ? `Character coverage: ${highlights.join(', ')}.` : ''}</p>;
   }
-  return <div className="not-prose">
-    {data.languages.scripts.map((s) => <details key={s.script} className="bw-lang-script">
-      <summary>{s.script} <span>{plural(s.count, 'language')}</span></summary>
-      <ul className="bw-lang-list">
-        {s.languages.map((l) => <li key={l.iso}>{l.name} <span>{l.iso}</span></li>)}
-      </ul>
-    </details>)}
-  </div>;
+  return <LazyLanguageSupport id={id} scripts={data.languages.scripts.map((s) => ({ script: s.script, count: s.count }))} />;
 }
 
 /** Glyph counts per category for each family. */
@@ -219,7 +214,10 @@ export async function CombinedCss({ full }: { full?: boolean }) {
     const parts = v.split(', ');
     return `${k}${parts.slice(0, 4).join(', ')}, … /* ${parts.length} ranges */;`;
   });
-  return <ServerCodeBlock lang="css" code={shown.trimEnd()} codeblock={{ title: 'bloxwap-font.css', className: 'bw-css-file' }} />;
+  // Render without per-token Shiki spans (~650 KB HTML/Flight savings for this 550-line generated file).
+  return <CodeBlock title="bloxwap-font.css" className="bw-css-file">
+    <Pre><code>{shown.trimEnd()}</code></Pre>
+  </CodeBlock>;
 }
 
 /** A code block whose text is generated from the data (paths, versions). */

@@ -1,22 +1,33 @@
 'use client';
 
 import { useId, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import NumberFlow, { type Format } from '@number-flow/react';
-import { QUICK_ROLL } from '@/lib/number-flow';
 import type { FamilyOption } from '@/lib/types';
 
+type NumberFormatOptions = Intl.NumberFormatOptions;
+const formatters = new Map<string, Intl.NumberFormat>();
+
+function formatRangeValue(value: number, format?: NumberFormatOptions): string {
+  const key = format ? JSON.stringify(format) : '';
+  let fmt = formatters.get(key);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat('en-US', format);
+    formatters.set(key, fmt);
+  }
+  return fmt.format(value);
+}
+
 /**
- * A labeled range slider with the filled track (the --p custom property) and a live readout: the value rolls with
- * NumberFlow (`format` and `suffix` shape it), and `note` follows it as plain text (e.g. the instance name "Regular").
+ * A labeled range slider with the filled track (the --p custom property) and a live readout:
+ * plain formatted text stays instantaneous at 60–120 Hz during scrubbing and avoids SSR shadow DOM bloat.
  */
 export function Range({ label, value, min, max, step = 1, onChange, format, suffix, note, className }: {
   label: ReactNode; value: number; min: number; max: number; step?: number;
-  onChange: (value: number) => void; format?: Format; suffix?: string; note?: ReactNode; className?: string;
+  onChange: (value: number) => void; format?: NumberFormatOptions; suffix?: string; note?: ReactNode; className?: string;
 }) {
   const id = useId();
   const p = `${((value - min) / (max - min || 1)) * 100}%`;
   return <div className={`ctl ${className ?? ''}`}>
-    <span className="ctl-row"><label htmlFor={id}>{label}</label><output htmlFor={id}><NumberFlow value={value} locales="en-US" format={format} suffix={suffix} transformTiming={QUICK_ROLL} spinTiming={QUICK_ROLL} />{note ? <> {note}</> : null}</output></span>
+    <span className="ctl-row"><label htmlFor={id}>{label}</label><output htmlFor={id}>{formatRangeValue(value, format)}{suffix ?? ''}{note ? <> {note}</> : null}</output></span>
     <input id={id} className="range" type="range" min={min} max={max} step={step} value={value}
       style={{ '--p': p } as CSSProperties} onChange={(e) => onChange(Number(e.target.value))} />
   </div>;

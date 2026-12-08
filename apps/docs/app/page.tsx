@@ -6,6 +6,7 @@ import { getIndex, getMetas, getTotals, toGlyphFamily, toLanguageFamily, toTeste
 import { fmtBytes, fmtNum } from '@/lib/format';
 import { downloadUrl } from '@/lib/site';
 import { Hero } from '@/components/home/hero';
+import { HeroCode } from '@/components/home/hero-code';
 import { FamilyCards } from '@/components/home/family-cards';
 import { SansSpecimen } from '@/components/home/sans-specimen';
 import { MonoSpecimen } from '@/components/home/mono-specimen';
@@ -36,8 +37,10 @@ export default function Home() {
 
   return <HomeLayout {...baseOptions()}>
     <main className="home" id="main">
-      <Hero version={totals.version} stats={stats}
-        zip={index.zip ? { href: downloadUrl(index.zip.path), size: fmtBytes(index.zip.bytes) } : null} />
+      <Hero version={totals.version}
+        zip={index.zip ? { href: downloadUrl(index.zip.path), size: fmtBytes(index.zip.bytes) } : null}
+        code={<HeroCode />}
+        statsSlot={<dl className="stats">{stats.map((s) => <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd></div>)}</dl>} />
 
       <FamilyCards families={metas} catalog={index.catalog} />
 

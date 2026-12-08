@@ -23,15 +23,17 @@ from __future__ import annotations
 import argparse
 import bisect
 import hashlib
+import os
 import shutil
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from urllib.parse import quote
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.tables.DefaultTable import DefaultTable
-from fontTools.unicodedata import script, script_extension
+from fontTools.unicodedata import Blocks, script, script_extension
 
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT.parent.parent / "apps" / "docs"
@@ -90,55 +92,73 @@ def subset_path(source: Path, name: str) -> Path:
     return source.parent / "subsets" / f"{source.stem}.{name}.woff2"
 
 
+def _write_one_subset(args):
+    source, name, cps = args
+    options = subset.Options()
+    options.layout_features = ["*"]
+    options.hinting = True
+    options.glyph_names = True
+    options.notdef_glyph = True
+    options.notdef_outline = True
+    options.name_languages = ["*"]
+    options.name_legacy = True
+    options.recalc_timestamp = False
+    options.prune_unicode_ranges = False
+    options.prune_codepage_ranges = False
+    with TTFont(source, recalcTimestamp=False, recalcBBoxes=False) as font:
+        # '*' retains only IDs below 256 plus referenced IDs in
+        # fontTools. Explicit IDs also preserve unused feature names.
+        options.name_IDs = ["*", *sorted({record.nameID for record in font['name'].names})]
+        options.passthrough_tables = True
+        options.drop_tables = []
+        sub = subset.Subsetter(options=options)
+        sub.populate(unicodes=sorted(cps))
+        sub.subset(font)
+        # OS/2.compile otherwise rewrites first/last character fields.
+        # Carry the source table verbatim, including all metrics and
+        # coverage flags; the exact cmap is recorded by the subset.
+        os2 = DefaultTable("OS/2")
+        os2.data = font.reader["OS/2"]
+        font["OS/2"] = os2
+        font.flavor = "woff2"
+        target = subset_path(source, name)
+        font.save(target)
+    return target.name, target.stat().st_size, len(cps)
+
+
 def write_subsets(public: Path = PUBLIC):
     """Subset the shipped WOFF2s without rebuilding, editing or instancing outlines.
 
     Fixed source timestamps, glyph ordering and fontTools' canonical table order
     make repeat invocations byte-identical. Full web/desktop fonts stay intact.
     """
+    tasks = []
+    cleanup = []
     for fid in GROUPS:
         for _style, source in _faces(fid, public):
-            with TTFont(source, recalcTimestamp=False) as full:
+            with TTFont(source, recalcTimestamp=False, lazy=True) as full:
                 groups = core_subsets(set(full.getBestCmap()))
             dest = source.parent / "subsets"
             dest.mkdir(exist_ok=True)
             shutil.copyfile(ROOT.parent.parent / "LICENSE", dest / "LICENSE")
             (dest / "package.json").write_text('{"private":true,"license":"OFL-1.1"}\n')
             for name, cps in groups.items():
-                options = subset.Options()
-                options.layout_features = ["*"]
-                options.hinting = True
-                options.glyph_names = True
-                options.notdef_glyph = True
-                options.notdef_outline = True
-                options.name_languages = ["*"]
-                options.name_legacy = True
-                options.recalc_timestamp = False
-                options.prune_unicode_ranges = False
-                options.prune_codepage_ranges = False
-                with TTFont(source, recalcTimestamp=False, recalcBBoxes=False) as font:
-                    # '*' retains only IDs below 256 plus referenced IDs in
-                    # fontTools. Explicit IDs also preserve unused feature names.
-                    options.name_IDs = ["*", *sorted({record.nameID for record in font['name'].names})]
-                    options.passthrough_tables = True
-                    options.drop_tables = []
-                    sub = subset.Subsetter(options=options)
-                    sub.populate(unicodes=sorted(cps))
-                    sub.subset(font)
-                    # OS/2.compile otherwise rewrites first/last character fields.
-                    # Carry the source table verbatim, including all metrics and
-                    # coverage flags; the exact cmap is recorded by the subset.
-                    os2 = DefaultTable("OS/2")
-                    os2.data = font.reader["OS/2"]
-                    font["OS/2"] = os2
-                    font.flavor = "woff2"
-                    target = subset_path(source, name)
-                    font.save(target)
-                print(f"subsets: {target.name}: {target.stat().st_size:,} B ({len(cps)} code points)")
-            # Remove obsolete outputs if the source's coverage ever shrinks.
-            for old in dest.glob("*.woff2"):
-                if old.name.startswith(source.stem + ".") and old not in {subset_path(source, name) for name in groups}:
-                    old.unlink()
+                tasks.append((source, name, cps))
+            cleanup.append((dest, source, set(groups)))
+    if tasks:
+        try:
+            workers = max(1, int(os.environ.get("JOBS", str(os.cpu_count() or 1))))
+        except ValueError:
+            workers = os.cpu_count() or 1
+        with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as ex:
+            for name, size, count in ex.map(_write_one_subset, tasks):
+                print(f"subsets: {name}: {size:,} B ({count} code points)")
+    # Remove obsolete outputs if the source's coverage ever shrinks.
+    for dest, source, names in cleanup:
+        keep = {subset_path(source, name) for name in names}
+        for old in dest.glob("*.woff2"):
+            if old.name.startswith(source.stem + ".") and old not in keep:
+                old.unlink()
 
 
 def _faces(fid: str, public: Path) -> list[tuple[str, Path]]:
@@ -166,7 +186,6 @@ def _facts(fid: str, woff2: Path) -> tuple[set[int], tuple[int, int]]:
 
 
 def _block_index(cp: int) -> int:
-    from fontTools.unicodedata import Blocks
     return bisect.bisect_right(Blocks.RANGES, cp) - 1
 
 

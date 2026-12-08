@@ -3,6 +3,12 @@ title: Changelog
 description: Release history of Bloxwap Font.
 ---
 
+## 0.3.0 (unreleased)
+
+- **Faster font generation, compilation, and QA.** Eliminated redundant boolean union passes in spacing and kerning, replaced nested bisection in `round_terminal` with a closed-form solve, lazy-loaded glyph modules by pack, vectorized scanline profiling, overlapped variable and static compilation in `build_pool.py`, unified post-processing and parallel zip packaging (`ZIP_STORED` for WOFF/WOFF2), parallelized web subsetting, and switched `gsub_map` HarfBuzz verification to minimal SFNT tables.
+- **Faster docs site and smaller payloads.** Lazy-loaded the Orama static search engine, removed LCP opacity delay and duplicate font preloads while adding Mono preload and metric-matched fallback faces, cut home HTML from 236.3 KB to 196.7 KB (and shrank `/docs/multi-script/` by 78% and `/docs/language-support/` by 62%), eliminated Hero layout thrashing, and isolated/memoized the glyph browser, type tester, and specimens.
+- **Faster `@bloxwap/font` packaging and CI.** Parallelized file sync, CSS writes, and SHA-256 verification across threads and skipped spawning worker processes on warm manifest cache hits (cutting warm `build.mjs` from 3.2s to 0.2s), and split `publish_npm.yml` preparation and finalization onto self-hosted Mac mini runners.
+
 ## 0.2.0
 
 - Enforce validated, versioned font metadata and preserve valid output on failed builds.

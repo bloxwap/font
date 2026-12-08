@@ -54,7 +54,7 @@
     },
     "packages/npm": {
       "name": "@bloxwap/font",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "peerDependencies": {
         "next": ">=15.0.0",
       },
