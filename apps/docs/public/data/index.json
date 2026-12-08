@@ -1,5 +1,5 @@
 {
- "generated": "2026-11-17T18:16:30+00:00",
+ "generated": "2026-12-07T00:07:12+00:00",
  "catalog": [
   {
    "id": "sans",
@@ -396,7 +396,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSans.zip",
-    "bytes": 16711392
+    "bytes": 17026965
    }
   },
   {
@@ -566,7 +566,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMono.zip",
-    "bytes": 15724373
+    "bytes": 15916667
    }
   },
   {
@@ -768,7 +768,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSansArabic.zip",
-    "bytes": 11030729
+    "bytes": 11206570
    }
   },
   {
@@ -970,7 +970,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMonoArabic.zip",
-    "bytes": 10521446
+    "bytes": 10576853
    }
   },
   {
@@ -1190,7 +1190,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSansKR.zip",
-    "bytes": 31145256
+    "bytes": 31890095
    }
   },
   {
@@ -1410,7 +1410,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMonoKR.zip",
-    "bytes": 30787235
+    "bytes": 31379320
    }
   },
   {
@@ -1605,7 +1605,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSansSC.zip",
-    "bytes": 48366761
+    "bytes": 48551433
    }
   },
   {
@@ -1800,7 +1800,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMonoSC.zip",
-    "bytes": 47863803
+    "bytes": 47920330
    }
   },
   {
@@ -2017,7 +2017,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSansJP.zip",
-    "bytes": 36210790
+    "bytes": 36399882
    }
   },
   {
@@ -2234,7 +2234,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMonoJP.zip",
-    "bytes": 35673184
+    "bytes": 35730091
    }
   },
   {
@@ -2422,7 +2422,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSansHebrew.zip",
-    "bytes": 8512271
+    "bytes": 8683038
    }
   },
   {
@@ -2610,7 +2610,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMonoHebrew.zip",
-    "bytes": 7861613
+    "bytes": 7905974
    }
   },
   {
@@ -2791,7 +2791,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSansArmenian.zip",
-    "bytes": 17911368
+    "bytes": 18235790
    }
   },
   {
@@ -2972,7 +2972,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMonoArmenian.zip",
-    "bytes": 16900221
+    "bytes": 17092731
    }
   },
   {
@@ -3160,7 +3160,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapSansGeorgian.zip",
-    "bytes": 18381084
+    "bytes": 18702687
    }
   },
   {
@@ -3348,7 +3348,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapMonoGeorgian.zip",
-    "bytes": 17284329
+    "bytes": 17478159
    }
   },
   {
@@ -3546,7 +3546,7 @@
    ],
    "zip": {
     "path": "downloads/BloxwapPixel.zip",
-    "bytes": 7272548
+    "bytes": 7305208
    }
   }
  ],
@@ -3571,9 +3571,9 @@
   "staticFonts": 216,
   "variableFonts": 24
  },
- "assetVersion": "fd0f2e2db7",
+ "assetVersion": "7f38ab44de",
  "zip": {
   "path": "downloads/Bloxwap-Fonts.zip",
-  "bytes": 39710573
+  "bytes": 40251100
  }
 }
