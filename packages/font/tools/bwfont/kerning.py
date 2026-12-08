@@ -145,10 +145,14 @@ def _core(o):
     return False
 
 
-def make_kerning(family, params, outs, state=None):
+def make_kerning(family, params, outs, state=None, fresh=False):
     """Return (kerning dict, groups dict, state).  `state` (clusters + pair
     list) is computed on the first (Regular) master and replayed for the
-    others so every master shares groups and pairs."""
+    others so every master shares groups and pairs.
+
+    With `fresh=True` (and a `state` holding the clusters) the pair list is
+    ignored and every class pair is evaluated; the third return value is then
+    the list of pairs this master wants (|k| >= 24 or a collision fix)."""
     if family != "sans":
         return {}, {}, None
     members = {}
@@ -180,6 +184,10 @@ def make_kerning(family, params, outs, state=None):
         s2 = {b: np.append(sig2(b), np.nanmin(profs[b].l_arr) * 1.6) for b in bases}
         c1 = _cluster(bases, s1, zone, scripts)
         c2 = _cluster(bases, s2, zone, scripts)
+        # The italic Z's top bar projects into the space above the diagonal.
+        # Its band averages resemble A, but sharing A's kern collides in VZ/WZ.
+        if params.slant and "Z" in c2:
+            c2["Z"] = "Z"
         state = {"c1": c1, "c2": c2, "pairs": None}
     c1, c2 = state["c1"], state["c2"]
     groups = {}
@@ -202,6 +210,11 @@ def make_kerning(family, params, outs, state=None):
     ref_lc = ref_of("n", "n") or 120.0
     ref_uc = ref_of("H", "H") or ref_lc * 1.1
 
+    # Heavy masters kern more gently (cf. the "reduced kerning" of display
+    # cuts): strokes already fill the gaps, so deep kerns crowd.  hv is 0 up to
+    # Regular (output there is unchanged) and 1 at Black.
+    hv = min(1.0, max(0.0, (params.W - 84) / 96))
+
     def kval(L, R, vg, mn):
         if np.isnan(vg):
             return 0
@@ -211,24 +224,27 @@ def make_kerning(family, params, outs, state=None):
             ref = ref_lc
         else:
             ref = (ref_lc + ref_uc) / 2
-        k = 0.7 * (ref - vg)
-        floor = 0.4 * ref
+        k = (0.7 - 0.15 * hv) * (ref - vg)
+        floor = (0.4 + 0.1 * hv) * ref
         if k < 0:
             if np.isfinite(mn):
                 k = max(k, -(mn - floor))
-            k = max(min(k, 0), -0.72 * ref)
+            k = max(min(k, 0), -(0.72 - 0.12 * hv) * ref)
         elif np.isfinite(mn) and mn < 0.25 * ref:
             k = 0.25 * ref - mn            # collision fix only
         else:
             k = 0
         return 2 * round(k / 2)
 
-    kern = {}
-    want = None
-    if state["pairs"] is not None:
+    if fresh:
+        want = None
+    elif state["pairs"] is not None:
         want = {}
         for a, b in state["pairs"]:
             want.setdefault(a, []).append(b)
+    else:
+        want = None
+    kern = {}
     new_pairs = []
     all_rl = np.stack([profs[b].l_arr for b in reps2]) if (want is None and reps2) else None
     for a in reps1:
@@ -244,9 +260,41 @@ def make_kerning(family, params, outs, state=None):
         vgs, mns = _vg_batch(L, [profs[b] for b in rights], rl=rl)
         for b, vg, mn in zip(rights, vgs, mns):
             k = kval(L, profs[b], vg, mn)
-            if want is not None or abs(k) >= 24:
+            if want is not None or abs(k) >= 24 or (fresh and k > 0):
                 kern[(f"public.kern1.{a}", f"public.kern2.{b}")] = k
                 new_pairs.append((a, b))
-    if state["pairs"] is None:
+    if state["pairs"] is None and not fresh:
         state["pairs"] = new_pairs
+    if fresh:
+        return kern, groups, new_pairs
     return kern, groups, state
+
+
+def make_family_kerning(family, masters):
+    """Kern every master of one style with shared groups and one shared pair
+    list.  `masters` is an ordered list of (params, outs), Regular first.
+
+    Regular builds the clusters and the initial pairs; then every master
+    (Regular included) proposes pairs of its own (any kern of 24+ units or any
+    collision fix it needs), so a pair that only matters at Thin or Black, or a
+    small collision fix, is not lost.  The
+    union is replayed on every master.  Returns ([(kern, groups), ...], state)
+    in the order of `masters`."""
+    if not masters:
+        return [], None
+    params0, outs0 = masters[0]
+    _, _, state = make_kerning(family, params0, outs0, None)
+    if state is None:
+        return [({}, {}) for _ in masters], None
+    pairs = list(state["pairs"])
+    seen = set(pairs)
+    extra = set()
+    for params, outs in masters:
+        _, _, found = make_kerning(family, params, outs, state, fresh=True)
+        extra.update(p for p in found if p not in seen)
+    state["pairs"] = pairs + sorted(extra)
+    out = []
+    for params, outs in masters:
+        kern, groups, _ = make_kerning(family, params, outs, state)
+        out.append((kern, groups))
+    return out, state

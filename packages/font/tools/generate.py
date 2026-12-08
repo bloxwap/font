@@ -20,7 +20,7 @@ from fontTools.designspaceLib import (AxisDescriptor, AxisLabelDescriptor, Desig
 from bwfont import build as B
 from bwfont.geometry import Plan
 from bwfont.features import make_features, glyph_order
-from bwfont.kerning import make_kerning
+from bwfont.kerning import make_family_kerning
 from bwfont.families import FAMILIES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -64,11 +64,15 @@ def gen_family(family: str):
         order = glyph_order(masters["Regular"][1])
         all_order = order
         fea = make_features(fam, masters["Regular"][1], italic)
-        kpairs = None
+        # One kerning pass per style: groups come from Regular and the pair
+        # list is the union of what every master needs, replayed on all of
+        # them so the masters stay interpolation-compatible.
+        mnames = list(masters)
+        kerned, _ = make_family_kerning(fam.style if fam.kern else "none",
+                                        [masters[m][:2] for m in mnames])
+        kerning_of = dict(zip(mnames, kerned))
         for mname, (params, outs, cmap) in masters.items():
-            kern, groups, kp = make_kerning(fam.style if fam.kern else "none", params, outs, kpairs)
-            if kpairs is None:
-                kpairs = kp
+            kern, groups = kerning_of[mname]
             style = mname if not italic else ("Italic" if mname == "Regular" else f"{mname} Italic")
             fn = f"{ps(family)}-{mname}{'Italic' if italic else ''}.ufo"
             weight = {"Thin": 100, "Regular": 400, "Black": 900}[mname]

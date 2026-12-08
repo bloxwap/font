@@ -67,9 +67,13 @@ def bbox(polys):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def target_sb(W):
-    # (stem, sidebearing) — tighter as weight grows
-    pts = [(20, 66), (84, 60), (180, 42)]
+def target_sb(W, fixed_advance=False):
+    # Proportional letters keep Regular's sidebearing all the way to Black, so
+    # the white between heavier strokes does not shrink as they grow (text
+    # spacing at every weight; tighter display setting is left to tracking).
+    # Fixed cells (Mono, tabular figures) use the original targets: their ink
+    # is balanced inside a fixed advance, so the target does not set the gap.
+    pts = [(20, 66), (84, 60), (180, 42 if fixed_advance else 60)]
     if W <= pts[0][0]:
         return pts[0][1]
     for (a, sa), (b, sb) in zip(pts, pts[1:]):
@@ -78,7 +82,7 @@ def target_sb(W):
     return pts[-1][1]
 
 
-def autospace(contours, zone, W, xh, cap, factor=0.66, scale=1.0, polys=None, bb=None):
+def autospace(contours, zone, W, xh, cap, factor=0.66, scale=1.0, polys=None, bb=None, fixed_advance=False):
     """Return (lsb, rsb, xmin, xmax) for the glyph."""
     if polys is None:
         polys = polygons(contours)
@@ -87,18 +91,17 @@ def autospace(contours, zone, W, xh, cap, factor=0.66, scale=1.0, polys=None, bb
     if bb is None:
         return None
     xmin, ymin, xmax, ymax = bb
+    S = target_sb(W, fixed_advance)
     if zone == "uc" or zone == "fig":
         z0, z1 = 0, cap
-        S = target_sb(W) * 1.12
+        S *= 1.12
     elif zone == "lc":
         z0, z1 = 0, xh
-        S = target_sb(W)
     else:
         z0 = max(ymin, -1e9)
         z1 = ymax
         if ymax > xh * 0.6 and ymin < xh * 0.4:
             z0, z1 = max(ymin, 0), min(ymax, cap)
-        S = target_sb(W)
     S *= scale
     if z1 - z0 < 20:
         z0, z1 = ymin, ymax
@@ -117,7 +120,10 @@ def autospace(contours, zone, W, xh, cap, factor=0.66, scale=1.0, polys=None, bb
             dr.append(min(xmax - pr[1], clip))
     ml = sum(dl) / len(dl)
     mr = sum(dr) / len(dr)
-    lo = 6 + W * 0.04
+    # Minimum sidebearing. Diagonal and open-sided letters (A V T Z r k y)
+    # sit on this floor rather than on S, so past Regular it grows faster with
+    # the stem to keep heavy pairs like VZ / rt / ry from crowding.
+    lo = 6 + W * 0.04 + (0.0 if fixed_advance else 0.12 * max(0.0, W - 84))
     lsb = max(lo, S - factor * ml)
     rsb = max(lo, S - factor * mr)
     return lsb, rsb, xmin, xmax

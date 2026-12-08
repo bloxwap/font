@@ -59,7 +59,8 @@ def item(name, stem, fam, slant):
         return cs, 0
     if not cs:
         return [], g.advance if g.advance is not None else 250
-    lsb, rsb, x0, x1 = autospace(cs, g.zone or gd.zone, p.W, p.xh, p.cap, scale=g.sb.get("scale", 1.0))
+    lsb, rsb, x0, x1 = autospace(cs, g.zone or gd.zone, p.W, p.xh, p.cap, scale=g.sb.get("scale", 1.0),
+                                 fixed_advance=p.mono or g.advance is not None)
     if g.lsb is not None: lsb = g.lsb
     if g.rsb is not None: rsb = g.rsb
     lsb += g.sb.get("l", 0); rsb += g.sb.get("r", 0)

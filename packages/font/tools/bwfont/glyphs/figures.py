@@ -265,6 +265,12 @@ def d_one(g: G, flag=True, prop=False):
         g.vstem(g.hw, 0, top)
         return g.W
     f = fl + g.hw * DIAG             # foot reaches as far left as the flag
+    if not prop:
+        # Tabular: the foot grows faster than the figure advance, so in heavy
+        # weights '11' would crowd.  Keep at least the 74-unit gap '00' has,
+        # and pull the flag in with the foot so its ink stays over the foot.
+        f = min(f, (fig_adv(g) - 74) / 2)
+        fl = min(fl, f - g.hw * DIAG)
     xs = f
     g.vstem(xs, 0, top)
     g.line(xs, top - g.hh, xs - fl, top - g.hh - 112 - g.grow * 0.2, DIAG)

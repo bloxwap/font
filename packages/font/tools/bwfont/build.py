@@ -154,7 +154,8 @@ def make_master(family, stem: float, slant: float, plan: Plan, spacing_ref: dict
             dx, adv = 0, (g.advance if g.advance is not None else 260)
         else:
             sp = autospace(cs, zone, params.W, params.xh, params.cap,
-                           scale=g.sb.get("scale", 1.0), polys=polys, bb=bb)
+                           scale=g.sb.get("scale", 1.0), polys=polys, bb=bb,
+                           fixed_advance=params.mono or g.advance is not None)
             lsb, rsb, xmin, xmax = sp
             if g.lsb is not None:
                 lsb = g.lsb
