@@ -3,1044 +3,1044 @@
   "license": "OFL-1.1",
   "families": {
     "BloxwapMono": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMono.zip",
-      "sha256": "6ff3a652b44ade9051f76704be544160f0b4db7d50c0b0913ca222860d3361c7",
+      "sha256": "0dc4c0c07f6d6b40cb4d642cb4da1805359bc16d959f5f0c90629ac6afc83670",
       "files": [
         {
           "path": "BloxwapMono/woff2/BloxwapMono-Black.woff2",
-          "sha256": "6b0fc1d166b2fabe9c8cc0fbcb697bcf9155ecaae4871d0b10ab064e32c69b92"
+          "sha256": "63994b0c151e0e6d20b2097635f0745d54f855a702c25dcadf9aa29da8ce0839"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-BlackItalic.woff2",
-          "sha256": "7d4f9bb0255678818ba138202324f21b929b3375ac392f58f4df91b9eacba25b"
+          "sha256": "fa6d4d253de73690842f5bd204c9248e3c5bc9d39d2c8254e92e663245fb8a74"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-Bold.woff2",
-          "sha256": "f0928d3a437b71ddcd1276bd6361d29e1735a68cd63695d76703a23f8ae4ba03"
+          "sha256": "45440587906de501ffbb3a084ac4b429f66d9217736fe7c6ab23faf1179c70b3"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-BoldItalic.woff2",
-          "sha256": "1c136601c2362fe5754f79f918e51089095e458503fedd80bf0a1011ef0ed9ab"
+          "sha256": "685746d32aa62c47dd97c1c012b441d07559ae9bbf939b0caea2ae639e339915"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-ExtraBold.woff2",
-          "sha256": "eae8577121e1fc8ee9a4fcd4ffe956b79b773050a6f74de8148c11013ce9bde1"
+          "sha256": "f8529f62bb6ff152d8c68220bf2a06d7736c1b52cf0250e763ab09748abe8293"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-ExtraBoldItalic.woff2",
-          "sha256": "088793f37652dc5c605fb53ec5fa77becf5c03d392bd7ca2ab7850e603b132ae"
+          "sha256": "8aa90f901e5a954d6ed7c876baefee27098bdde3c36b89f0d11a9ea95834c1b6"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-ExtraLight.woff2",
-          "sha256": "53da8182018cb07b01e7c098fafc30f8edf682a988e631189a75c921d334937e"
+          "sha256": "89c86ec399b76ec6d1633e02bd373c45218ce978cd2b9886e1ecc5aa58e3dc99"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-ExtraLightItalic.woff2",
-          "sha256": "fd492c22f58a6f3ae41d8fa82679436c836f935059d5e28af2c85eec1598f482"
+          "sha256": "e18d009eea2fa5b3c52beac190af00b13393dadc7ade5de607b517d0e1b8f03d"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-Italic.woff2",
-          "sha256": "61d33088c71b113282b237731bb6cbb67c135cd33318ceef079044c54c6c7e06"
+          "sha256": "9a0dd8185ef7da927d2d96d3919879bdb5161d92104c43d5d063613da987336f"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-Light.woff2",
-          "sha256": "7de068bf1208a41c0fcfa8245b057a62bd271a54c7b76d475a9c9b85dfc6ff25"
+          "sha256": "b0e3a655e37f7b70efb058d0f8cd81c18399780155fa7f58403dc8de7bffd1fb"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-LightItalic.woff2",
-          "sha256": "2454730dc693e9adb9a523cb7cc2f4a26d4016328ca554de7b4be7866f9c715c"
+          "sha256": "a477c8e5d78daddf4892e6b086bb6f912bb6d1ab4b266aa0d725b12ddb7370de"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-Medium.woff2",
-          "sha256": "25e6079e501d86531fa5031ec5bf5046cfb12d320773b66541ac755f4550ef36"
+          "sha256": "8af1a18cb953dfa5b6ad239170c860f0ea54f4e1c7f3903e7a99ce92099931c6"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-MediumItalic.woff2",
-          "sha256": "ffe93e7315b6ee4044cb8f980723985dffab60624eebe1ff4f799be913c025f2"
+          "sha256": "920cddacc2310ee19fff24829506fe667f51b92373d6e0bfa8ac8627c35ae743"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-Regular.woff2",
-          "sha256": "95b1641ac038fdb0f5ee728cdf448870226826b5f65918686f71cab35152128e"
+          "sha256": "5de0ad162bc96e194971c353d59c69152f48460a76df9a3fe8bc9600587a6186"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-SemiBold.woff2",
-          "sha256": "615575e7e73e5f3a948a98b4c379addab08bbdd9a4d9c3f3228d7e72d09c2d76"
+          "sha256": "a17feb6de19348e167839f990e2e66fcb7599cb423f8f3cde58fb777e2540a63"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-SemiBoldItalic.woff2",
-          "sha256": "c090e7503096ff69054c4d03309451403c80bb1f6a7acba025af61fbc0eb66f2"
+          "sha256": "c1b7dae3e739b79247e5005bf87b0453a6dfaa0421fff940427aec48c869797b"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-Thin.woff2",
-          "sha256": "58931f33af3a7c234e7797351873e7146ff1f423fef1f8228621ae89af45e637"
+          "sha256": "6fff942b5512e048ad59da0863fa9d34493143a05d2b2df6d0db4b76c192b139"
         },
         {
           "path": "BloxwapMono/woff2/BloxwapMono-ThinItalic.woff2",
-          "sha256": "10a83572b0751e6f3eeed58c517545d50347d98728441815074b4a3c8935eaae"
+          "sha256": "c87ec8dae5a9bf28630b02f6ef759077afb067aa9febbc6f468f9c07099750cb"
         }
       ],
       "variableFiles": {
-        "BloxwapMono-Italic[wght].woff2": "1620eddce8a763fff497ccad7fa527279d45690465995d664ae3c697a54cbb92",
-        "BloxwapMono[wght].woff2": "5ebecf2ee3551c905ac5c167f4c00a960c22332bbba83c7f923470e3460c75a8"
+        "BloxwapMono-Italic[wght].woff2": "60e4a8d9574adb9a8ab77665350e2089ec92cf38e2f4da384d1713b9dcd68188",
+        "BloxwapMono[wght].woff2": "42a52351ceb031630842757255f1a908bfe542db975ed93da4a13998ab8a8228"
       }
     },
     "BloxwapMonoArabic": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMonoArabic.zip",
-      "sha256": "c11ad0d857523119079a3ffd446796f545500324478a72042c8d336c6a6954a8",
+      "sha256": "27f8acfa050b3e0df170a3b2bdad08f37c99be3e797018ff1967a2902f21c789",
       "files": [
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-Black.woff2",
-          "sha256": "72453b351d5e86a46c4e6fb52afe3a077e82a1b677ad80c18bb253100dd6194b"
+          "sha256": "97708b6e61bae1f360118a7eabbc69731d770e4d744d77d3250678bb11c80675"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-Bold.woff2",
-          "sha256": "f97f6183fceafe172b3a82cec71d815e5a0cb2d38ce04c8e8a0d49259755afa9"
+          "sha256": "11521614136163013d986b7aa603f0ca9788c33da1f2a2a16bc4464ef941a226"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-ExtraBold.woff2",
-          "sha256": "fb9f235c6daf5fb88c38eff054d4e7cf8220e90f4c9fb0652876c028f4bccff2"
+          "sha256": "f5f15c8a08ce60b0cab71a7dede44ef5e1a8beddd316efc7b1bbad7301257c69"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-ExtraLight.woff2",
-          "sha256": "9edca92e64b53c7972d0836d1be713a4f5f8d2be06ddb4a85a8cfd07fb238c37"
+          "sha256": "254fdcbd3646dd9bc68f2a48e44bb6a9bf9feddcac288b59b84fd33544ff4c27"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-Light.woff2",
-          "sha256": "cf5f96a14ebddcb9c093313223cfc560b784a20670e271f9e9dc12211d697473"
+          "sha256": "d979208a50f946cc80219c1399036639ff1fbc6e67bfa49b50fe9cb6fc4d6b26"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-Medium.woff2",
-          "sha256": "99aaa66fd2c446d9944217d9f2d3a99012bbee92ade32b9a26b4b49744c7d5c8"
+          "sha256": "4f5cc6cd92c4187bff5a5b88d3c615bff5b0fbd0887b328c44c846af34f7b88b"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-Regular.woff2",
-          "sha256": "fad193d720fe49959f5b5964beb4612a07fe9d33266ea015d4e5332b5f376209"
+          "sha256": "d6394c6a10ab7a57dd411c24b730eb468cb99635d3f360f20f7666aea2dda57f"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-SemiBold.woff2",
-          "sha256": "5e5e4d317f170608f1fe3bfaa9e89b121f3da3209104cb304ea9cec9fa73b801"
+          "sha256": "7e85d33803f9d436025825c27b4ea16edf3cf5ffbd289a3723e9444a0d5ad7d0"
         },
         {
           "path": "BloxwapMonoArabic/woff2/BloxwapMonoArabic-Thin.woff2",
-          "sha256": "cf96d01fe574b702232439498ff562d5d78d4da1a5f0de97096cb03134f8fcad"
+          "sha256": "27450b8b2c123f1107d3a61e43022ef5acbc63333d8fec82b99a4a7acd2dcc78"
         }
       ],
       "variableFiles": {
-        "BloxwapMonoArabic[wght].woff2": "361da0ae2ebe60b8232516b3a16a6164ccaeafb6677f9d7e7191ddf35eaefdfc"
+        "BloxwapMonoArabic[wght].woff2": "8073e34902b3214bd1ac75dc706213685165527e91b55b70c2bcf0570144eedb"
       }
     },
     "BloxwapMonoArmenian": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMonoArmenian.zip",
-      "sha256": "1ab1643ea31b622c42edf41dff8ff0626ee45c7c9d0bb1b0f0d140ada2088786",
+      "sha256": "46fb339ad0a33f4e1f4b217c98d817fbd6086e00223808b0f7920279fafc7a75",
       "files": [
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-Black.woff2",
-          "sha256": "9830cdf8c68d911ce233b9ee5bd076d0d84cd25dfd5e93fdf0c3b8aa7b02d945"
+          "sha256": "3087be5e41b15f4fd64d65ab5e3667415577fe3460623fd35cc128992b532c8d"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-BlackItalic.woff2",
-          "sha256": "231104ab6f125f8cb553c24fdc6072c37ad5f14176b182da42fd98a8a6c2d30c"
+          "sha256": "991da1b91199b4c4e43e30eaff4cc28091e68cc6e0239243f3660f01782577ea"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-Bold.woff2",
-          "sha256": "906c8e2616258f024981854cd37c69a8502f3ee9f6b61823e2e8b24a48c25e96"
+          "sha256": "a5482647e4870a3c09cea288923b321fbf25fd6a7c5c044c4620d7374d7ba630"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-BoldItalic.woff2",
-          "sha256": "be5b396466a4f099ba90ef8c7b07314e7582eee45b066ba67e75b265a3123cb7"
+          "sha256": "5eb6175d524aa86b2233bb32bf04bd271716523c865718382efbf647d382b97b"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-ExtraBold.woff2",
-          "sha256": "72f0d151af4a8dd02cc99f3e9a2dd0e3bb245d48841ab4e6ad20b33f242b9e54"
+          "sha256": "078a1f73a99c9da09f48161c11c04b8b732828e4ac93ad34f2aa029cb0113d43"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-ExtraBoldItalic.woff2",
-          "sha256": "64ee577c49e60000db68617fa473587656e74d6e49d5edf1e23b2441b515559e"
+          "sha256": "05392db7f6643215adfbe4268cf7588c2fef92849ca0629cf50f98d23614bd82"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-ExtraLight.woff2",
-          "sha256": "830a3fef81170b31b77b329f18b818c0515160bc773954457741906073e6e232"
+          "sha256": "53e6fa7ee9e7c7571fd79c3113aadcd653a59e0bd612e3812a9a7a40f640264b"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-ExtraLightItalic.woff2",
-          "sha256": "eb5d32f8f4a21b08d387b994aca56d68f4add7108322b80dc4ed71450dfd6f86"
+          "sha256": "5b717272428dcf115c0e26fa329660f7c7207d1f36bc2dbf316b0b9b2c3b0259"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-Italic.woff2",
-          "sha256": "974b9162be3298ea02fb0091fa18c5faab29f0c816a28f2a42d07f7399414ef1"
+          "sha256": "1edcd5f4351cebd61aa0b8745c052106ffa2daad6b2e3e5ff9b5b44f0f4eca30"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-Light.woff2",
-          "sha256": "f69f6b18217f9695acf4b72d5b0c9cf12dc143850e0b75d6538f58796bcf393a"
+          "sha256": "110a20f2119db5ebbe665025789ad649856949f839ef07b95c8c404eeb1f39cc"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-LightItalic.woff2",
-          "sha256": "95a7b806f4a53fc0c24d5bfe6e16fbd97d2606b4b25ddf1c7441815202b9daf2"
+          "sha256": "bc2c95632518269d3a51558a273e76f98dbf90e1dbd01ab6237840de1bd50b9b"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-Medium.woff2",
-          "sha256": "bbffb9c0efd0dbb02db41fdc696de786724f2a5b9f14e1b41ff59d7aa01ec1ae"
+          "sha256": "b6c8bb4951dcc517648ba69e906cc5cea27c8c3cd1e832190ca3c52784af4256"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-MediumItalic.woff2",
-          "sha256": "02baf2dbb6c36fade841abb1ceb4656fc4ee81c14da58318626b501bd65e0dd6"
+          "sha256": "5f866e8a8e3263aaeb7617708dc5e69af6d3694d0b16ff19fba63916975b503e"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-Regular.woff2",
-          "sha256": "cc8aeba5e385d7a4d084b7d75ebdc58b616f83df7ecfbf6d8793c5f610c13fd4"
+          "sha256": "2ce8791ff7f8ee7ab4841ced3fdfd3980a33b5dcf0511ce112bc1fcdab9136bc"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-SemiBold.woff2",
-          "sha256": "ab86999168403d230fc9e6d1220b5a0417ba6c42a5821c091a545fafea1a01b0"
+          "sha256": "e359771aea2630b377a4e6cf3cf330819ae77a13c4ba4bb0613015fba4751ac8"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-SemiBoldItalic.woff2",
-          "sha256": "ffc6e66c453952844621d394bbcb330232a683f5fea6fa602e3039b594fbb88f"
+          "sha256": "ba566a3924880a244dc5365862b31cd78a8aa762ca72918a11639cc065bc7c60"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-Thin.woff2",
-          "sha256": "4e7f9a3a850f7c24a690fce7c7ca3d09e136cc8d8b20813bdabe4e96216c404e"
+          "sha256": "d8e17919c1ed5ae5e3c039e146a703d36e0091255597be9542bd1d827e8bf524"
         },
         {
           "path": "BloxwapMonoArmenian/woff2/BloxwapMonoArmenian-ThinItalic.woff2",
-          "sha256": "d35ddffcd7cc47adb3b31f604aa7573a36a965c9b569095e0127c966f8fa4119"
+          "sha256": "9acfcc2895386f58eaaca4bc972e27c2c8f10e14759208ff58ef36c1cdf76ee7"
         }
       ],
       "variableFiles": {
-        "BloxwapMonoArmenian-Italic[wght].woff2": "e269ec8ac3098d57102110804d85feb11264d495480c220d845db9f5bbd70d83",
-        "BloxwapMonoArmenian[wght].woff2": "824522c0946c2dcc5c74769eff8f093279ffe4e0d06675b3ab2cb5ffbaafd1cd"
+        "BloxwapMonoArmenian-Italic[wght].woff2": "3d22e203891ad1bfb769f605eaf4ae448fd8a4a7db98518ea0a3dec6d0c57f3d",
+        "BloxwapMonoArmenian[wght].woff2": "71aabe3bace6563aeda05fb69218ad99c4cd86a604c0e44d2c36b8242bb19126"
       }
     },
     "BloxwapMonoGeorgian": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMonoGeorgian.zip",
-      "sha256": "2f35868fae743e03a3310edad6efd2d1d1eab878576f96fa209b48debf4936eb",
+      "sha256": "9163af67d30360ef79fe4951d945437b7899064697e659d957470882fdf47f82",
       "files": [
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-Black.woff2",
-          "sha256": "ad718b2dc88574ab70acaaff9a00787a9eba156ac4e532f1f87126f1f32e4127"
+          "sha256": "96b8a6a18c874bd7aec60020b7f742b1f5922d4c41e80e3ef469b65d4b3c8f58"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-BlackItalic.woff2",
-          "sha256": "beecede3163108f0d3dcc3890cd2c91069a403b810426a40f1cc8f3c61f6ed64"
+          "sha256": "e0e87b90ae3ad012a0e414b3e7c6718060fa694eea9a551fa1fb3e364068ef99"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-Bold.woff2",
-          "sha256": "3b3afc3fa7192cf952e450fa53c8fa65b431cf1d98eff0615f93c2fc34c62c2b"
+          "sha256": "dff6009bc731cd8598d6a19ea2eeef1a36e2f58c0c0c1053096904d073b4e109"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-BoldItalic.woff2",
-          "sha256": "e6599be7c3bbd8dfff333baa4c7ba42873208ab435ce9032d21f98200053ecea"
+          "sha256": "afc97a6e200bf509a5e88ee16659b717b2f67ce8cfc7f96ba7c40c715e5a3385"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-ExtraBold.woff2",
-          "sha256": "b8ea13e1dbfba7fe2adb27b3f9447b7ab3580674d4f8f8dbb24ed86caa40d45d"
+          "sha256": "a2d28723c0e3cf3a11f754bd3d17d2a3d215c0f8d1476440d0fc8011532ac777"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-ExtraBoldItalic.woff2",
-          "sha256": "af21c17d28c23224c03a594a912941baafe844716bfb800e7110ceb7d1b97510"
+          "sha256": "8050fc2bfbc896d61cedcd716455ffaa5c1741373494319ac4c6ee44674bf357"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-ExtraLight.woff2",
-          "sha256": "7eb9cd0de6a180463719b454864368c35cfbb7c7f51aefa81741e9d1de72f977"
+          "sha256": "6df6909b9d438f87fd7cde1fbfc34477435e0a14e9f2c47c7e1133bb20c3d064"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-ExtraLightItalic.woff2",
-          "sha256": "dd6e584e396025df844afddf0fb347ed63b8907359894621f00f3cf00657921f"
+          "sha256": "9ada48d4490e82001065a66aba6c5b10c685b5abc59c320fb903728850c16fcc"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-Italic.woff2",
-          "sha256": "1375ac690bd6b9a7493c27737274ea4990240b0fc3a6bdac1c3f7ad5b3a205c4"
+          "sha256": "280b7a6e6726ced6c15e35f1fdb2cf664530586d7b0683b4b2de94f486076ba3"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-Light.woff2",
-          "sha256": "c31132332517955632afbdeb8ace2c5a799450aa1752ff62196200f30841f112"
+          "sha256": "bd77ca3bd72f31052771c703ee969ef9457510b54ffa2be414b98162d99241f8"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-LightItalic.woff2",
-          "sha256": "e38b2c715f3a1dc0b68073a5091bea18f88cb769a51e4510c133ea313115e280"
+          "sha256": "b3749bfb7f571184f2a32065d173acdb47e3a2bd9d0f53a9d0af80b02a5b7f1c"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-Medium.woff2",
-          "sha256": "f523588ec40181a92085bc0c7e5f5e1a83e899a9e37cf1e0dd07a30ca1c6c423"
+          "sha256": "33504a485d5161aaf321b4b7effadfd76779e511f03b10270604f3e691dd4fb5"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-MediumItalic.woff2",
-          "sha256": "48f76aa96ceb88a5d74ff7005297d3dd38f4439113aeae7741ebafdbec890f29"
+          "sha256": "c2b8c07f3a57fa916074aae3fa7d83a49ff1f8596a5948317807e084a6ce0d6d"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-Regular.woff2",
-          "sha256": "3f36e85fd3f188286e11468c01eb62c87d6975bcc5b815bcf607516c080fc84d"
+          "sha256": "cde917aa1509e8303f21e85616bc61cbdf19a7496f8de4d22b9aed0cc85c1168"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-SemiBold.woff2",
-          "sha256": "82bd82dc0fcb2730e52541ec316f50c3532f898b1bd792178ce710035cae631b"
+          "sha256": "c2a60bb9d245f8df783a37cab6fdbdff3b7e3865435bb45be2f5336d4d6d258f"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-SemiBoldItalic.woff2",
-          "sha256": "5138a478f994f5509b96a3b84b69200dd1ddb9e04b81fba67bcfa38c7280a3d0"
+          "sha256": "9c1b84040bc8bf5ecb9d208eaa57920532e2ae9fb582bd95c8363951e2bd70dd"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-Thin.woff2",
-          "sha256": "1d02cb9c49bff23bca00b497fa035ae1bfb123b9117ee9e90ef3c188ac46b71f"
+          "sha256": "8b80fe272811e85aeb04654c9543afc9dba2883e41de00e2b2323f5e7904ff3e"
         },
         {
           "path": "BloxwapMonoGeorgian/woff2/BloxwapMonoGeorgian-ThinItalic.woff2",
-          "sha256": "4e571cff762ca1e44328090d19f9895089cdf85646bbf097b3b39ea37bf8c0db"
+          "sha256": "b0e2ca7d142823e1b85ec7ad866a921e436aa53c8c3c3c085fffe20975a9831e"
         }
       ],
       "variableFiles": {
-        "BloxwapMonoGeorgian-Italic[wght].woff2": "7f9432b2674c7d02f38c22f0be2eab6f18757bed4bd052d8ddc962d06274efd7",
-        "BloxwapMonoGeorgian[wght].woff2": "75a34fa7f16f0913489049a09e6adc412963e3b6a8c1c68691e9648449d14478"
+        "BloxwapMonoGeorgian-Italic[wght].woff2": "de348d313a9181e90796490dd6dd9312f03677ced44bd4601b08245b622a5881",
+        "BloxwapMonoGeorgian[wght].woff2": "70e924ac0151baad764de3509a6347b74abb9013a50e1c928a4c843524e8feb4"
       }
     },
     "BloxwapMonoHebrew": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMonoHebrew.zip",
-      "sha256": "524afd300736baddee103592b5e80db221ecc654b6b5039e24b9bb13bba4ea9a",
+      "sha256": "3f7dda3be5cf8b175d52549cf78890af33c58076982672dd7f1e960483d4aeab",
       "files": [
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-Black.woff2",
-          "sha256": "ac0d2243457660633be7a42fd34c553f176aff83d535a7207ec3f845888a029a"
+          "sha256": "e1d560f69b9e2611a8f055ee118180f4397d183cd222b47972d5595b6b8ccdec"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-Bold.woff2",
-          "sha256": "a507651f5df9faf9d5508bbf12d49285c6a46ca1461fc6d9b2998bb89fb1e831"
+          "sha256": "ea24b45b1c9f0033f19e96225a28a7c205d3738d2794a6b087c86d76c00ecc17"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-ExtraBold.woff2",
-          "sha256": "a63056e90dd32249c8a1c1cffeae5280a39204b9ca6517f04c09c35162a18c87"
+          "sha256": "9d0a1267a3b2ee4bde3c67745b19068ce38ce72e5221bf28ee68d7e454ef164e"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-ExtraLight.woff2",
-          "sha256": "9b20896cb6c47ee92c3dc544bb84383519bee13ffb31b6b94b5ff4fbf423f6eb"
+          "sha256": "148cea0d64d0fcc2a7ef22ab5b1a712f4f52960a5882add1d3c50cb9aaf5565e"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-Light.woff2",
-          "sha256": "ebfbc4f509c6594abc919f4af5f3bd307a08689e54750e1245651802cd0c0008"
+          "sha256": "7d792933e23c7c2d6288034a57abf2acdbe1034fbe47a184eaeafa9e5929a840"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-Medium.woff2",
-          "sha256": "047d89154186d031af8458e87ba688e127525b176b6541a9084eaca3134c3398"
+          "sha256": "46374a2622f44c9755006d686235587d35815f219fb3976550715baa117a97d5"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-Regular.woff2",
-          "sha256": "74ef14060e48668a60b573ca695c624c2108bc58a7e7f80314e1c32945657e5b"
+          "sha256": "5f1cccc1f116089a6ca8b043569eb87b7025f4be0784489bed594358a25e2695"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-SemiBold.woff2",
-          "sha256": "ca7d4dd7cf2de43f97c96f23c5205c4813949582ab96d45ee84b50d9e8dcdb27"
+          "sha256": "ceb012867f148c6b782dd7a73ad35242d5ced7210d488ee4b705c2b652f14bf7"
         },
         {
           "path": "BloxwapMonoHebrew/woff2/BloxwapMonoHebrew-Thin.woff2",
-          "sha256": "7bdf7c369bcb555bab870456156b400598be1238a558e8daece5310d4e8c3fae"
+          "sha256": "07dc77f3b00a679136847a70b788adff878c6a353abd834bf9857a2fdda79a20"
         }
       ],
       "variableFiles": {
-        "BloxwapMonoHebrew[wght].woff2": "faecbae77ed9c30bcc6c9673ce30c7fdaa00cea5bbd1678edc7e944559f90ae6"
+        "BloxwapMonoHebrew[wght].woff2": "67393ebc15ac8cc91d94a739619c135aa6a421ac5b6acd4084a70875dca45f3f"
       }
     },
     "BloxwapMonoJP": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMonoJP.zip",
-      "sha256": "f2c447f9460402638518d54baac6479d92006a7e1b267906a6da8ba28e3a5925",
+      "sha256": "db9b508a4f16918a0fcd6652e4e78ec864aead458eaf18f0c2dea10a7cf10d7d",
       "files": [
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-Black.woff2",
-          "sha256": "05f9cab07f00f78c96eff761174eacf74a11221558ab437e7ee22627f53842fa"
+          "sha256": "fbe088f1c49596a5de6e1b8e9cc00efcfb538d733419222aa284d2ac51cb3a9d"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-Bold.woff2",
-          "sha256": "7dbabf06c9156ea4a67d9afefc35f8e94227f3c1d3bbf5039c4e94a55c2a703a"
+          "sha256": "55dec57b6e57ca4b8da7d9ab7d97aab05efe9adf221557e8045fe91a3d655235"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-ExtraBold.woff2",
-          "sha256": "1f70de6e35ab53cb7c105ef3bcd23a6bbf41c5ff8ff54629c11d41bb070d6921"
+          "sha256": "591f53e6c6850dabda94975bf625de3df21c609a44d5b3029cfa350f14224665"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-ExtraLight.woff2",
-          "sha256": "8c13e62fb74bbfdf60a2a2a8d1ded060f8ac00dc982db9534ff088f80b953db8"
+          "sha256": "9a0152a3ecfcbb7c7346a6624bd2a8e36825621e4a8a0a170d02051028ad7a94"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-Light.woff2",
-          "sha256": "798d19c97a4717c3bd865f99fff69244b5fc364a1f3d9a7d47eecff2b528bc05"
+          "sha256": "762ef5cfb8fb08525820def93c0c911e8934fa365c8137a0193eb58e612529ca"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-Medium.woff2",
-          "sha256": "ddef84e9ead839ff662c511a06e59559228d2a1b8470a7189cac1ceaae82c92a"
+          "sha256": "2df2d8973493d945f627f38a7ce0d6eb905ff041bfa506b26622279b48c69595"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-Regular.woff2",
-          "sha256": "ad2e33360ffbdc8501f0c5d01171921711417b6109f3d731a53a46b11146fc5a"
+          "sha256": "0c927b47df91e1e690be5db4f7ee8caf865b816d38600ffe827bed130487397b"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-SemiBold.woff2",
-          "sha256": "81a42ba6fe4442b4afae5c74481e2245d7786077c0327068eba6874c0fd73e7e"
+          "sha256": "c74c2f4dd5c128074fd32c85241242a1586a6dc10a4d20c17b907b08d32fb4af"
         },
         {
           "path": "BloxwapMonoJP/woff2/BloxwapMonoJP-Thin.woff2",
-          "sha256": "c99b4f5cfcfae78a463ffe6036682cfa06efda5ef2877473d715e28268b73560"
+          "sha256": "fec95edfdb33ce63224de3b5487e5d5154e63be9d8a14790afea0872120a9b23"
         }
       ],
       "variableFiles": {
-        "BloxwapMonoJP[wght].woff2": "4d85bbe25f355b3ff46e3dcb03317ed8c47b8da0b986cecc16401701feab2fac"
+        "BloxwapMonoJP[wght].woff2": "3bb7406f514ef4dcaccd93261d4bd2f6f29d5aacf62ccb01628881bf5b380c9d"
       }
     },
     "BloxwapMonoKR": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMonoKR.zip",
-      "sha256": "b97652bf415ecda0974f560f2eaf324836c35ceddc75e8f4026d8a7848cf7f0c",
+      "sha256": "150d84e9de17501bbbe3e29f53241d4bf2ab8ca7d7483ab1af74a0b07f98a29a",
       "files": [
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-Black.woff2",
-          "sha256": "0eb1bea67017e06b81779ae95093ab5c98f62213998edb45a1bd68228be9eeaa"
+          "sha256": "bb72744f5aceb84f9739c364be3d076a5b96f55c9e9f0d21fa01817005042db1"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-Bold.woff2",
-          "sha256": "cfa16d97e772f1f4a51153bac60d8771f9c80e4908e0ebfaa31ea9835b6f351c"
+          "sha256": "5ce3d4983e0c5c67ae21b78062183deb38ffdf85db370e926f56f050a8d66b67"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-ExtraBold.woff2",
-          "sha256": "903aeb6e004c3ad1014afc25041fbabe71371a464c3f6f3d3f19d522700c0af0"
+          "sha256": "a188f554d662c10ef5561078979a5c3524783b35249e6ad4d0e0f435b420e14a"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-ExtraLight.woff2",
-          "sha256": "98a502b3bc714e64caf0a513a76a097a33ad24f23afeeca80b1c79fe46ff7460"
+          "sha256": "279647e38e6830bfec16de77756353008b6d4add244898177edd4e2f47ff7bf6"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-Light.woff2",
-          "sha256": "d9dadc39faea02609a5fb2ddbae7c32287fa5efa95b67e7395088436373572f8"
+          "sha256": "da20a5cdb67edbc65d0a1b09dcb13e47467022b773080dbe43621ab17c45fea8"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-Medium.woff2",
-          "sha256": "90b65a53f543ed4b8b261c209f0cff75318139942b5211c1094d3ff600035e2a"
+          "sha256": "78ecbf85933eabbc5a4bebfaba2828a269292a9f1c7cbb4cf992bcdae27f1e2a"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-Regular.woff2",
-          "sha256": "fa1303e2f508bdd2eac0995adb23b7d6929a81b466ddd7ab64fbaf2790735e60"
+          "sha256": "733d937ae37e78372717c4589c084d505dbf3ab789df072130378b7b39d88d4e"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-SemiBold.woff2",
-          "sha256": "1d3da371b50cb139f861c97147b43c86ef44d05342424bfafeef927a64303422"
+          "sha256": "600b4da57e0a083647ae385d078048b03cccf2dc04f6960c8d2caef0e382d930"
         },
         {
           "path": "BloxwapMonoKR/woff2/BloxwapMonoKR-Thin.woff2",
-          "sha256": "ad0baaea5934827ac6b1275facc58834039399eb848601bbe6c028e8e3d6bc49"
+          "sha256": "1c4e34d27075104fa37936d510bb8a6ef6e122d313aafae7a9aa6c054f1a14b4"
         }
       ],
       "variableFiles": {
-        "BloxwapMonoKR[wght].woff2": "20d8384952fcaab65dd26956a9d7c52607bf438fe78d3b67c391b60429d86e9c"
+        "BloxwapMonoKR[wght].woff2": "fc156419c69d95153e2bc288d8610d1d72ac78d5824a649fe6ed91392c050a88"
       }
     },
     "BloxwapMonoSC": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapMonoSC.zip",
-      "sha256": "6c004c7a94fae1f833df402da40a3703f8c02d53eba54ed924ba08eba7b6d906",
+      "sha256": "57e4dc1a11c1f553c1f14786cf3782c06dbd655a8cf2ba8270e6136afe0b44fb",
       "files": [
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-Black.woff2",
-          "sha256": "4281420d33a756aa527f8a04b982213ee9f883cc50bc81739652d70cd58f9038"
+          "sha256": "b5c458408952c81c119714a5203546bc06ef3ce22b51bea217ea3992b0f03aae"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-Bold.woff2",
-          "sha256": "f50ff36ca661e1834d11bb86317a4f5c0be9e2606acf2ff9e59145171232fdbf"
+          "sha256": "c7b34adfb8b3d42ee91bb1b33a75cf8df967df22c439ac5f58aa9622e8c9a815"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-ExtraBold.woff2",
-          "sha256": "822471ea4879326bec6bc98fe030a837e910100ec70f4b72dd1e451a98befead"
+          "sha256": "173460b5302ae616eeeab42a4944f64b43af144fe1d64b1cb80a02c492aa2562"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-ExtraLight.woff2",
-          "sha256": "05bd13315071821c8a70ac6abf8532d69d02039c2b48229ba582ba6787ea5ca4"
+          "sha256": "37edce43547c30f11e93c6ad6b82eb9c946d9a36568c3e249fd7174ece474b86"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-Light.woff2",
-          "sha256": "3bb6d43bb16b045dc468716da02a6dd6802254873996aee30fa867500a15790d"
+          "sha256": "5320b99917cab255944c4d85b20ba05c1f5d6d91cafc1f6ac06b1a5e441dfc4e"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-Medium.woff2",
-          "sha256": "ac06f350f57037035b94e52df35be6ba6e1159d80f18045310b501a904e07ef9"
+          "sha256": "95cd897bb0244e6bd03f1e6174d073677a4b96bf2dd69d3b8b80e8255cbef9c6"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-Regular.woff2",
-          "sha256": "b9877a88f2c2df268e2d279da3811fc1f1f8fce8d84537e67ce7c5fdc3e9c20c"
+          "sha256": "381420bbd5154e350bde117a74ab2e77183fced333da2ef1a3ce2b8c29ce2280"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-SemiBold.woff2",
-          "sha256": "20ea5e14a4bafdcbda289f7763cb479fd25defa883fe2c5f421b44457806480a"
+          "sha256": "35383e845e7b4c5493ff77baca0b2d4bbef794d972c545389ea5dc17a0fa4939"
         },
         {
           "path": "BloxwapMonoSC/woff2/BloxwapMonoSC-Thin.woff2",
-          "sha256": "847977cecd203020ba8800574d1e2585374badc41378fd1c2705f779db0d193b"
+          "sha256": "29a4257067d517501f0426345b9ef37441e4c47df2b2b03dde6b7e62671f09a3"
         }
       ],
       "variableFiles": {
-        "BloxwapMonoSC[wght].woff2": "cf0f70298ccc7956619372f1744da5b122b0d45105ca6818558a38f1981de165"
+        "BloxwapMonoSC[wght].woff2": "f2e5257a9191d1a9f1196d6cb98422c63df22d3d90ddae34bf1d61613086fd45"
       }
     },
     "BloxwapPixel": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapPixel.zip",
-      "sha256": "baec2afa75156ba742391b9f4e7f27821c78d8304be5cf2a1da3944243c17470",
+      "sha256": "a61ad39f295831206077230772dec77724b2bf425c8361c31895050934917e28",
       "files": [
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-Black.woff2",
-          "sha256": "77db976c6a999ccc5b82829b10b08a4f1ac6f630a60c99739792ea919590d85f"
+          "sha256": "3653f2e0162463e52ab61da10ce65a109e5b35dd7c1d37c96920fbdac9a13404"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-BlackItalic.woff2",
-          "sha256": "0beaaea2381e7bfb0be17c199899151a9ca8f538495bb2ec7d053c0169ff144a"
+          "sha256": "7953b09e68c5c9eb8c745e481806c3797cdabe5af9262fec89d91789fd2cf32a"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-Bold.woff2",
-          "sha256": "aa1427ff61b2e6435bf3ef6c22b95c8fea05d0d8ac32d88f4fc3aeac2da71fee"
+          "sha256": "26ddccecef8feec964f36473f2ab88884bd41389b39e7c74bdb87dbd40ffc868"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-BoldItalic.woff2",
-          "sha256": "9e027b8cc1de8ac5320570aceb69b996cc05fb316fe2b94c4e114a901fbf323e"
+          "sha256": "74821f0f5ddac850fa6e688c6d7e295fd907fbade497edc4141ee568c32643e4"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-ExtraBold.woff2",
-          "sha256": "102910802813982417bfd12565427faae4a65906dde99fc359ac0a68ee4b7de4"
+          "sha256": "579266c260a283c1d928ccb372d7cf0e96e9b6a89e9557e43347fab02a0b3d54"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-ExtraBoldItalic.woff2",
-          "sha256": "e5345fc4a9f15e2876195eb6e9e131565ebc70734286b35e8a879c16a0a22154"
+          "sha256": "d6390c5ca8b777b19fad9c2f17d464e5e5ad77e2711018f7aa6ea8e222601e20"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-ExtraLight.woff2",
-          "sha256": "dcef7ed702e55879c291f5367d5e7bfec7319fac8037df15d3810a8a4f8bdf64"
+          "sha256": "cae86c9655524a0af263a1ee0b219a789d81dd89dfb50ebfc22f51584a361fa9"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-ExtraLightItalic.woff2",
-          "sha256": "860da3c6dd032d81b3409095046b5b443a309fb32a7200aaaaa0efa5e2572d11"
+          "sha256": "d9c283b31c5d9fc8b5d92543b123f4923969392989646b91b148b04928603998"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-Italic.woff2",
-          "sha256": "42e01a56ad80e4c37ae00f7c76ca0bbcfe3a225ed9fbd1b48c988693656aee20"
+          "sha256": "95fc540fa791e2d2a3653801d16911edbf772876f2177c976da1ed1005f1e3cf"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-Light.woff2",
-          "sha256": "41ab2a1c7d58a26f26c418ec07358b4820aecc6888bfc0445063bb0e38f72a5a"
+          "sha256": "395be732e5dc18b9d19846f1c85c28c40a4cfd7aec079743d78510c0ff163615"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-LightItalic.woff2",
-          "sha256": "986a9967316c45eb5388851e63afcdb0ae2f373496433c97bbbf66f6e569cd89"
+          "sha256": "efd2b9af8d3735ea67a36069f804643a5502bf6ed847e44cd86402c54f080919"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-Medium.woff2",
-          "sha256": "d6b9d5a0299baa055f2de43494e8f45685a557642bbf70157c14237a5017b9c6"
+          "sha256": "aae5aefd82a7730f29c821e39e17a287dbe44bce06d995bb6891816526281290"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-MediumItalic.woff2",
-          "sha256": "2eaa30c1c495ae2b306364365a4c9513e47a2ceb363f71ca203fc598361f3b05"
+          "sha256": "dc5d731c1f53c73fee90dcfb6930e205eda8ad7851762c1075a8bcdff9b0f8fe"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-Regular.woff2",
-          "sha256": "9ece1631cdc5b38b118bb64b692f598d744b3708fe626ffdb8b6b7b7495d59a3"
+          "sha256": "4e243f0b0e296e2e1926312ba835d44490783697a9af46ae4b4de86a013c4bae"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-SemiBold.woff2",
-          "sha256": "f7e508424863a5979e1f86ca3e01efe337b44bf9490131017e588a01c6da0e71"
+          "sha256": "3ad53db182d00df98faf69e682b5eb8ad48f990fb40eefae990161e552e00b42"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-SemiBoldItalic.woff2",
-          "sha256": "f8d0142e0428739d805a7654934d749701e921b816359ccf9f1a10f6c0a1b7e9"
+          "sha256": "1edbfc6126bf66c0f5ae151d0eba2d6bd586654b8d83df1cf693f91e284a680f"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-Thin.woff2",
-          "sha256": "c9ce1d44663293104f9ae8eb77447f2ad149faa02b3470485c689112ea01664c"
+          "sha256": "979573e3856746f1b3a3c96082bc776460888a141248a50788649ebcd85a2b28"
         },
         {
           "path": "BloxwapPixel/woff2/BloxwapPixel-ThinItalic.woff2",
-          "sha256": "4c79eb9a8db79fb87816d9956c41859a5a185e1ae29d51cd2018f739f4df6a64"
+          "sha256": "3bde8b746d33d9a4e5dfc1db905eb0b8a088ee14ef363adaa9d9d05966aef766"
         }
       ],
       "variableFiles": {
-        "BloxwapPixel-Italic[ROND,wght].woff2": "7cc72621a599fa65bdbc05e6514729f4cc5b4f6f641a36f346353f711a565fa0",
-        "BloxwapPixel[ROND,wght].woff2": "dcd469717d514ace73e98e26e61b4eeef3de074e6859800c4e6a2d92eb099356"
+        "BloxwapPixel-Italic[ROND,wght].woff2": "f8f942ff527acd31af385349d683ae0449268c103e81e8eba5a9092b89048238",
+        "BloxwapPixel[ROND,wght].woff2": "3cfb0adf7938f827a26936b8276226268c4a992ddde44d48e0bf38390bf5cbbc"
       }
     },
     "BloxwapSans": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSans.zip",
-      "sha256": "9aa227eab4f5d2c2f92d9d6fa34a224469fd7ae7c4beee10dd31894c35353d32",
+      "sha256": "37d512d2b4c9fc887fa4e33ed4134f7a90e90bdb5d80e1df6bb0ec2a0bf45d69",
       "files": [
         {
           "path": "BloxwapSans/woff2/BloxwapSans-Black.woff2",
-          "sha256": "f9ff452e5afe3095267819cdaec84b2c8a0f02bc09407667ee4169b203686900"
+          "sha256": "d848c35df820da477f28cd99cec82feffe5f50e80cceff836cbc0bee09fadaa7"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-BlackItalic.woff2",
-          "sha256": "7615cfc39a30b6967e91148948624485625ffae7691ff801baaf5c080d2bce5b"
+          "sha256": "be08fe0c9cab117a34c274d3ee0208ddbd5036b698b150ae9f28c98fe514d6bc"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-Bold.woff2",
-          "sha256": "56ed0dd9ddb867d9a940ab79b173c49502236e629c5218a7635d9227affe1556"
+          "sha256": "3913fc5f0eea96d47753076922d363671bc5dd14570ca56e435059214d19bdda"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-BoldItalic.woff2",
-          "sha256": "39a7f4e28a1dd18515bb41c3187602bdc3c0d4c6c91c9ec60a21b3d665a49173"
+          "sha256": "1cca682f93b955ca20ccab0bf733e381f12eecced396709614d28af86d3a4d6c"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-ExtraBold.woff2",
-          "sha256": "9190c7190bd80d530e43cc607c18ce751a27e5339819418a14c3e84ea21c6aa9"
+          "sha256": "16ab546147d1fbcb627ad5c2d8b0340597a172b331f070cb3c0916336be2a99e"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-ExtraBoldItalic.woff2",
-          "sha256": "76e702d1afc189bcf1cb77795dfe19064d33948b9469e8b6689080ad39c998b3"
+          "sha256": "24d62e14dab27664e4bba24ab1b37dd2195111def98b3140d3991c6c7e67cd9e"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-ExtraLight.woff2",
-          "sha256": "154e7b8f167eb35c3d2e58ca0a6e46903dbdbfdeb2da14da43e5f1d7f06781da"
+          "sha256": "2d641690c3a9dc31f32c36fefb91f10be8e9e683b007118cd846f36c2f2a8bc1"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-ExtraLightItalic.woff2",
-          "sha256": "e5ad59f0ff2871488af64d80b433e8f59b8a1b37adad7131b7012cf58c3fb263"
+          "sha256": "80ca3262b25b333ae3721266827d2d0f7af83d08577073b965aafd7348b42802"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-Italic.woff2",
-          "sha256": "daeaf11a0e2ccf5e7a037b5cd1ec15739b04a326f1f32fa499cbceed3ff6b8bc"
+          "sha256": "62937d9d893922cb3b94b94e9ce8da33e2b62cbaa3a9f3b35957da2a0e87b3b0"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-Light.woff2",
-          "sha256": "134d3d25b869ee4ae52d8c744b8d47dad63e4b723222d1e2344ba757c08d0670"
+          "sha256": "05092adbb10dad803107b12d807803b9eb23bc32db2f2858bf05ced78dbdf65e"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-LightItalic.woff2",
-          "sha256": "454f64f6955531c9d2799ed0d6707dca0dffffd7aede8f7204fea25e838f6f17"
+          "sha256": "1d348e7f2851097f7ead2ddf19cf837d45e536e56e680cf6a7fd15200187c308"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-Medium.woff2",
-          "sha256": "ea7773293d3e5459171dab3f8e1923bf2aff31606259ec2dbbdf5aff872657bf"
+          "sha256": "666fcb2946c95ebee2a1b65ad6cbd9739e6c76ef33cba40da589265bfaa6755d"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-MediumItalic.woff2",
-          "sha256": "5f8b98cff029b4af49517661f73278a9f4a2c8e2b2cb6eea9bbea7219f1c58be"
+          "sha256": "f11c40e7609baeff48acad1fb5ceb6435b146a77862cd0a2cfc5d5e791b1ee4e"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-Regular.woff2",
-          "sha256": "523884c8045a0231c1c4637bd5ecba034846643416b794571f8f66da07b49053"
+          "sha256": "a64059f9796c6521d172dda9c3347c603e2bfec8bc4a381156e5317c3c764244"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-SemiBold.woff2",
-          "sha256": "4571fa1f21547e4a4229221022942f18a03a409d32ceaa7c0c8798641f8ceab3"
+          "sha256": "e1a84a42eee008db72b7caa2fa2f5205ebcd9a00e7e8b4c3fb7a4f38c90acb47"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-SemiBoldItalic.woff2",
-          "sha256": "a83caa512c538cf0826feefc5255fa87024b6e5c1356e6615c8bdf07edd8f42f"
+          "sha256": "1ab3839b2603fc690affc05857e8ffa51cb55eaaafcce152e0832a97aa851cd4"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-Thin.woff2",
-          "sha256": "6dd78e583e55e5eff7dda67bf6345452737cb6dfe561c712cebb03c01b1d04c7"
+          "sha256": "80d7305d8a3b2a77d230603b86b667b1993e7cc6f00de9928a596de31b11caee"
         },
         {
           "path": "BloxwapSans/woff2/BloxwapSans-ThinItalic.woff2",
-          "sha256": "18ab92fa16dfc03b2285cdc86ae6ac2fce8e5f7b28d2612e4cf84170b4252679"
+          "sha256": "8ac7698350c3db220a370e99aded6089c44bb5c217a2573eda78c507aafdca35"
         }
       ],
       "variableFiles": {
-        "BloxwapSans-Italic[wght].woff2": "8c8b131322eed3b63b8ffe1637c039f85af56933fb4c6e70953c4505f1f08a15",
-        "BloxwapSans[wght].woff2": "b63281fa48a009e8443b08720decf34cce600b50ab9be899bac9eabcb546f6a9"
+        "BloxwapSans-Italic[wght].woff2": "8d93d37887faeea52889fce1269792535d93032f5882e04a9513ec70124414b1",
+        "BloxwapSans[wght].woff2": "2b81e4d5d117f506c4dea75f31b65fa1772b6cbdf6c104dcffcdea4e487aad67"
       }
     },
     "BloxwapSansArabic": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSansArabic.zip",
-      "sha256": "2f35c4a7e86265208be21f1f2f237fc78b4d75b761ec9327b6c364f9357824a2",
+      "sha256": "7a5aa870423a537270a63531f94b434227c0d200bc86e2ed5abf32f7461e2206",
       "files": [
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-Black.woff2",
-          "sha256": "1aa425557e53ce620c378e034713917ccf42969c64871b9b3f27cf67237b61c5"
+          "sha256": "ad33843f5f801d3e397b5fced3a12c464a0fe87e70ef30a2727dd10869085eaa"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-Bold.woff2",
-          "sha256": "a0a5143beedd7876674c56a6bd6c3680fc37250100e9d90eb4b7359cd83af571"
+          "sha256": "c85eaa4bf66e8b4b361363ad8610a158e564b817c127c80b491947af9f817300"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-ExtraBold.woff2",
-          "sha256": "fda87feb82ccd2b03d915c156fd67e454fcf85681ceb9e43ea75c2fed4090f4d"
+          "sha256": "63fd472add3b6d23a1e33cf17d4df50a453f8fb7e5b97846bc25cfb921fc3b79"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-ExtraLight.woff2",
-          "sha256": "f1830c61148073328ceec4ac500ddc9b73903a2cb4c1af7ec1a6be3cbb8628d2"
+          "sha256": "1bb9a3d256112520738891dc3d12a58ba6d00b3bca689384a011bcc5f6f95060"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-Light.woff2",
-          "sha256": "a2129b99bbd4e8e7deb73b27c6497fcce6289c445c12f726dc299ffa891dccc2"
+          "sha256": "1495c6b7602ad08c07d2ef3776f926dcd1df91e07405c829c8790d4c22d8eb63"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-Medium.woff2",
-          "sha256": "09c620f0145977743ba712717d54d3270e28ed1f530941f8cbfa81a219752fcf"
+          "sha256": "656efb26485d18759b9ec6802c7af0b0c8d77118f0be57b5426b11ecc27e585b"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-Regular.woff2",
-          "sha256": "86ede7d440df5fea392076d4413210f3daf1760194b46707a74d4f31d4c8721d"
+          "sha256": "8a2c5f9e21d074827e766731aabcdf061f5c30d5ef3cc6f56d94d908eb98b372"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-SemiBold.woff2",
-          "sha256": "9c723a6301a3696f0877dee6e9209a0e3c7050f8275ad4beaf8252dbfbabd922"
+          "sha256": "6cbe56db1b37f7f7eed1951e6ac9fcfa2fc4b926b8ffbc07da67e0102b143072"
         },
         {
           "path": "BloxwapSansArabic/woff2/BloxwapSansArabic-Thin.woff2",
-          "sha256": "cdc2385938e77653e7f07f37a8ac1b86aceee05e504f51dd6b4d2f9ac2d1595e"
+          "sha256": "f65953badd823b1d2d2001ff01a393a05ba8b1a94e87c0bed12170404cb8de19"
         }
       ],
       "variableFiles": {
-        "BloxwapSansArabic[wght].woff2": "871c685c2a9d2cf1e081433a1f4d356deabd6f5a50377565720f5fcbabc7511f"
+        "BloxwapSansArabic[wght].woff2": "34c5feb20a82588ad6c745ead4f582ad1529302a80f0479eec71f8e60fc6b316"
       }
     },
     "BloxwapSansArmenian": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSansArmenian.zip",
-      "sha256": "21297e6efde7f6557e627cc434569f771abaf82a59c45b93dfbf1a520fe49832",
+      "sha256": "be003deb5e675c5936d458b9727df34840dcf1e3a5265e7786fd4907c03fc245",
       "files": [
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-Black.woff2",
-          "sha256": "99e3c17cdc8ef6a9392676450c6afa73797cb43a4d1f475cd2b028701e438c7a"
+          "sha256": "c75c53455f1fbf041c667492f62274961f693024c4ea7052a3a347d7f5452dea"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-BlackItalic.woff2",
-          "sha256": "44cc799bed2de5581257c4d5598ff19224bb546d92a7f212097ad4db5d1fc3a1"
+          "sha256": "f0d1572d2bd4b5a099f89af1146791f84f231c86767fd4587508705d994a356c"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-Bold.woff2",
-          "sha256": "75b86a5a4401c3a5aefda4c99551beff112d8e61b34cdb9ac5594fd80cf7f455"
+          "sha256": "89c1563ec95e271b23315c65867b3050b488ab6115bfc6ecb1e5995240bebf81"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-BoldItalic.woff2",
-          "sha256": "907a7ebdf25e3cf8d6738225a762b54b63e104c062a77cfa505281f8355892a0"
+          "sha256": "e0f3bd1dd65ad4675036244929c1c65ff4417c4bb3430225f0a2b0f507b222b8"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-ExtraBold.woff2",
-          "sha256": "b6768adf17b59c1539a8ffff0ca4acb564fed72107c5698ff6c1503989255e17"
+          "sha256": "fb365152d6572b227c8d2b357c470305e788faf417b46e7277b58d96f372cead"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-ExtraBoldItalic.woff2",
-          "sha256": "ae35f525bcb5e1230c7d0a1f3c413ad619ef9552a458e2c7396261e3da8e8975"
+          "sha256": "e7fdffbc2d07807d1222ee71c89e5d43228979aa4e600b027172571006303fd2"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-ExtraLight.woff2",
-          "sha256": "9bee18f372b78302fdbc1e9d6a6b27c56b397b2f2acb56fb214f7eefd307b767"
+          "sha256": "2bf628aecea645acdcfaaad13a2c3ae21ed811b8de65bb6bc0c64e450d51abf0"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-ExtraLightItalic.woff2",
-          "sha256": "0d554bc7311a065aa4632fbda208b1a762823e454f6b2472fa284829690059b7"
+          "sha256": "9cb76018b410e7961f65f4a63e4252200f8d12c4274094bf9c08ece5de0cb6ce"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-Italic.woff2",
-          "sha256": "fb1386832a9dc8a65618a4b0e4d7e0e15fe73fe5a14d2c3249f93f02cebc7665"
+          "sha256": "70155abdd27253be375a3dd93d05eb34c301a37a64a306802e963fa60e9c5d37"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-Light.woff2",
-          "sha256": "b5830eeaa52d7db5163e5644bbdafd4584cafece2dcd9f7407e6e156c50e5c51"
+          "sha256": "a8e087029134c0dbac7efc8f904c6e2d8dca6dcc248a6654c001c0c6e6d35673"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-LightItalic.woff2",
-          "sha256": "0c8f92212b417e8593fb0c7457e605290699d8c9d77a0f8a07c9abbd08773325"
+          "sha256": "7e6fb88aafaeb67eb0dfb25df63e681d1517943b3740770e1de5dac58ccffa1f"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-Medium.woff2",
-          "sha256": "0762d99fcf3529b202f97ef2c08a61b9827a61aaf1470a41852632ece6b8664c"
+          "sha256": "bc27f4a00ad788692ff161c7e2f6bff2f2114bf1cb725cd9cf6a6fc90c10b579"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-MediumItalic.woff2",
-          "sha256": "7540e79b78622658ba87dfc66624b26179822886b2a424c1718c244bd7399765"
+          "sha256": "737ffbb8ae58351a4ef93e2fe25554c70a3cb8f1d9e65e5209c105c698c9c615"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-Regular.woff2",
-          "sha256": "9a19c05e232efa555f3d01dfee4e4322deb965248fece546721fced13153a666"
+          "sha256": "31a291aa9332fb8a8945379a0f41d9e06d4a4f58e0e18d38b4e0f11f5d0ee503"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-SemiBold.woff2",
-          "sha256": "c4c16f38181d32abdf2c5f74322666e577286735e1bf88ca99aae86b735a833b"
+          "sha256": "113ba59dfae202724ba2ca74a5e32bcde37056206f2de595cc3ac721cdaceb3d"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-SemiBoldItalic.woff2",
-          "sha256": "83188b40e0ba5e326a914cc3877d770e15cd7f0a16aceef45f40bceff7fb0e40"
+          "sha256": "1dfdc3f8d97d1dc2f494e4a79864144f79bb468b4fef8fa37211e5a64c595ae7"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-Thin.woff2",
-          "sha256": "df587b3f07cbce7d1ba92ba9db93c86c1c07e5235a9cf0a26a020f4a5470abf0"
+          "sha256": "f0e1c02d6af808c2624d45997d91f95d80cf7efa782ab70efdbe4479b0a040b2"
         },
         {
           "path": "BloxwapSansArmenian/woff2/BloxwapSansArmenian-ThinItalic.woff2",
-          "sha256": "a542c8c74eb9f36dfc65ed94c329552730b9b7dc7574562fa3c7f04a8e81021d"
+          "sha256": "34c77df2b3eab7d8270232b5b93d8064638a26dac0e82bf2787359217d1f7609"
         }
       ],
       "variableFiles": {
-        "BloxwapSansArmenian-Italic[wght].woff2": "4adce31fb82cf6fc7bb33b86d00b048addf7d5a3392fe79b8f3bf7143ff26256",
-        "BloxwapSansArmenian[wght].woff2": "320076b374d3bec80d301ff175956b1f369c7e3b0324bbf13ec275866325dae9"
+        "BloxwapSansArmenian-Italic[wght].woff2": "0796478335dd4000490fc9ee976004477b3d12ef8b1b03d04035b399dce4f501",
+        "BloxwapSansArmenian[wght].woff2": "bf8ad91cd7f84f7e29b1d502bf56946ae3489cfe84ef51c200f1d167eae6b51e"
       }
     },
     "BloxwapSansGeorgian": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSansGeorgian.zip",
-      "sha256": "aa4e9c86cc9e0e5ae899d2f47d1197f51f23e1cc362feee64bf7347f26f2fa31",
+      "sha256": "47a3ecd47086bfba43f2c68268d356750ff215892029cd686f7f45a2ffd7ebd5",
       "files": [
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-Black.woff2",
-          "sha256": "84d22c82b48d534368339d5afa899d06b093ad8fa8cc7294740fce258f6c3d9f"
+          "sha256": "83f0f6cada706a3b8a3249f74fb29df8ebbc022cd12403cfb9462fd9c7f2ad7e"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-BlackItalic.woff2",
-          "sha256": "5f2e70a57af4ed39cdf7defdf63e19df220d934fe75b7119bce4a67ddb41a664"
+          "sha256": "eb5f7726dbacd8d2fdb7c83c6df76400577d36cc664344f3afd910f0fc1c848a"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-Bold.woff2",
-          "sha256": "d9b96a0b703a6139463390f8bb9e3cfb20c9416bc7f8fb31e96bc463133ff2f2"
+          "sha256": "a1916b071719c2a809693c8a8affb3525221d027152a1edbddac8fbac89e6f5e"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-BoldItalic.woff2",
-          "sha256": "b9e43de6d63257d6aede341fd22d0aa35cead057d2c3e239a53ffc5573f07cb4"
+          "sha256": "2532ec476dfb9ef37d14a45e54e7892ae473a367767ca9acab765a94be5e4cb0"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-ExtraBold.woff2",
-          "sha256": "94982f6143e1e7cadd1f4c759448b110c945beeb98411cb56eff28de71875e87"
+          "sha256": "702e60dce4bc3ee1b4dbcd4d3195dd757d712cddee9b081af289bd406edc75f8"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-ExtraBoldItalic.woff2",
-          "sha256": "bb74a20f95d85f166d7ef8f04656146ad68517f95a092350e8c1cb55b85fc03e"
+          "sha256": "9b7adfa06c890c46f58eeb1ff162d7c1670f02f7c72e1a4522bb1301762ef4f9"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-ExtraLight.woff2",
-          "sha256": "718049d4da06711fd2348ded01bc3846f7a7599ee7be22e053945b8e34098309"
+          "sha256": "fd5ca437ee1bb4abf141e3565f9e4582cd0c6756a1dfd69b5cab0fc70c7fdacf"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-ExtraLightItalic.woff2",
-          "sha256": "fec9c4d6b111ac5840dcce4f4d8de4a76cb9a776747330bd83a2f626b4136969"
+          "sha256": "d94bc87ff29ac8d5169ac941840d8f2aeed73f7ec1efc3c2d5875fe32f4eef43"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-Italic.woff2",
-          "sha256": "fd65113d08954d8b47867e2ac45b846fc1507900a7aba337d0ecfdf386a5ee07"
+          "sha256": "8250de8c0b795ad0ab86ed002b3c263a4118306b3e0f86e9b08b723090fc0fe3"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-Light.woff2",
-          "sha256": "25de8900bc5f0134b48c829c81a5d915642d7354462d231a7461eaa9cc154ebc"
+          "sha256": "b8bf376a4408953652c84dbfdb5de42629a825564da26acefd99efa24eff59ef"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-LightItalic.woff2",
-          "sha256": "1a5a1579c21de46ae96e1754c589180df8f2a8adc5e9c6e384d6e609a6b241ad"
+          "sha256": "320034d8c497b91a59d8983aab1d460e324b6fd40eeca8a3f61e458a38cf3dcf"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-Medium.woff2",
-          "sha256": "52b1c261678d2f8cec4103de9ad3c820bd4a8b98db4936eb8bfd7ed35aaf33d8"
+          "sha256": "7b8c96b664f7a109622f0939d34aea1aa71233506ca3bf3b45e1a15fafdcfd72"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-MediumItalic.woff2",
-          "sha256": "c389038ba5d8536475a211799e76f099908110cd1c9cff69205d257db93db989"
+          "sha256": "fba701bd7a57dbda8cdde82426ccf0b22785d92aa8b242c79830bd476f7ae851"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-Regular.woff2",
-          "sha256": "7e4666db579f648250379a3d5c2cbeabd0199208dbc117fa580030c45bfcc6f6"
+          "sha256": "3a6eeb662c5511e3092a275dd725af58da67733a9759d2af2dbcf68c418bd24e"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-SemiBold.woff2",
-          "sha256": "7bd0c24ecb55c0b738f59b281238719b1e4eae66a7110569c70a2219cf033103"
+          "sha256": "09b4efc5a78988376c5dfcf5c671375e3ef488e1966bc2cea7517de09235fa3f"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-SemiBoldItalic.woff2",
-          "sha256": "5be937dc6d1d7fb7e6140ab7d808b7f90eeba43e3d00317398153ba5b354a217"
+          "sha256": "9a35f0b2a5fda50f99f27dd689a61e28e7e930495e5614f0a33f2a9f1ce3d8fd"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-Thin.woff2",
-          "sha256": "c69a594e50924f717e67f852398f960b3d4f1b94e1a3dd1ecef365703db08018"
+          "sha256": "98f046ef6cb5a62673baf20c4a02c0867e66baaccd8d2e9382acf61fae1cc47b"
         },
         {
           "path": "BloxwapSansGeorgian/woff2/BloxwapSansGeorgian-ThinItalic.woff2",
-          "sha256": "084570a371a0e16f21995b190b4eb96e42c2cce1fc86e51a744661cb5da677f8"
+          "sha256": "18f132f15e9c8670270c2db96fd6ff677700cc0e9ee25108f57e4f075019d8b2"
         }
       ],
       "variableFiles": {
-        "BloxwapSansGeorgian-Italic[wght].woff2": "f58eed2f9905865adee2f63776310406f26409d3103a3720cb4cdff0cb931c0d",
-        "BloxwapSansGeorgian[wght].woff2": "744d5ee9cc83fbcc2ac6e5adad25a06f98df4fc4f0c89ea9c4f71b2fd7b73e0a"
+        "BloxwapSansGeorgian-Italic[wght].woff2": "f694f3f4636f9c4b5c9a0c6c9a8f81ccdc78cf3a7a8d16d2f11042260ed94f2d",
+        "BloxwapSansGeorgian[wght].woff2": "c67f20dbe95a3c838a444219a417ea0570fce78eba53e5dfd6e5976cf17eb083"
       }
     },
     "BloxwapSansHebrew": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSansHebrew.zip",
-      "sha256": "1c1811e35be66bdd0681033139b9c3acefc026855253fb7f99460e04389320c6",
+      "sha256": "ba7d5c7a2e4f30489a3ebc22203a16fd9f61af80a75e64e950969df4a3b6b490",
       "files": [
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-Black.woff2",
-          "sha256": "1b7a16e5bf36421b0de60162d17ca32b4b48b981da9614be229cf321562cf84e"
+          "sha256": "e5697ed3c7f15c5a4c8793aa866aef926de1dfbb1be5987e43627f08974d4390"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-Bold.woff2",
-          "sha256": "17cbe671a50989c9a80861865268ceb750e88ad1eb105cad96d544921a64087e"
+          "sha256": "46933000e4647e27c53b87f9d64d41e865afbd5f2786f1215042376f605a1678"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-ExtraBold.woff2",
-          "sha256": "a4408ed39b21e7f59e42f95a2fb382ed68d15d21991d740e917f7219a58faa53"
+          "sha256": "10ffe315ae19283037822d1ab984046c8603cdf4e95e282f4ca06f2d5e362226"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-ExtraLight.woff2",
-          "sha256": "fc4321ff7b9e6ed122c030cc19c025fb644db0143d6192ab6d08d2d0429911d2"
+          "sha256": "8c318c1fc45b052f69a7a102e2cbe6824b34ed25cf6046755ff949dfe29e387f"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-Light.woff2",
-          "sha256": "03a783012a0ddef3efdecaa594cb119997ad1ffc146dbce8a483d0aafb97da37"
+          "sha256": "f9ca568a5f73e173a98f6a7b2cc625406fac10ea6d38e73c597da8a8b76e171c"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-Medium.woff2",
-          "sha256": "fa6c3fa04c25125067b5889ea09022da4c7bfd7fe327407b189d1dbd8c397608"
+          "sha256": "a09cc0fd673c634e884b5c09f5c5181a9b4dc88e74ecaa3726128622e9baa015"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-Regular.woff2",
-          "sha256": "14ebe719a47fff5f718d92e82de71910962143b0480821e4b15f960f322b03a0"
+          "sha256": "e8f05531982b055c0c54cfcc56d5de6c945889a27f5a6a81d1473085a32d9f43"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-SemiBold.woff2",
-          "sha256": "43a5968091f7d7a6579d45979b79b5e93819ce38f62b6d7edce771656005a2e1"
+          "sha256": "353be140ef5e521aeafbd1c912e6ad886405a2410f322c3bdfd3940c0661b5dc"
         },
         {
           "path": "BloxwapSansHebrew/woff2/BloxwapSansHebrew-Thin.woff2",
-          "sha256": "653d4141ef90ff7fe4221014b4572aad894d117b413e0f3f03b525c782c5283f"
+          "sha256": "84c57958cb212646c2f545768d672041c6f04f07750aa527f51f19c4ea9e149f"
         }
       ],
       "variableFiles": {
-        "BloxwapSansHebrew[wght].woff2": "3167c7b86d1721ee60fe7a865d20cb4b0eaedc31faeebfb83dc4f48191e9bfa2"
+        "BloxwapSansHebrew[wght].woff2": "cf58813849481988898db348cc4ba0a4cf0b82ca81a80424a8490ca5c7c5c5cd"
       }
     },
     "BloxwapSansJP": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSansJP.zip",
-      "sha256": "89d504d40c15e28148763c8e636c315c1541ce57a34db7f735035ff4168f5ca7",
+      "sha256": "7dd2ee944be6fed0e46d6345e47a7ea2a055f6a03398c2321296c1ae3e4da053",
       "files": [
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-Black.woff2",
-          "sha256": "23a626effe27d80a294bbc08d57d326f5614573d8207c690b2e37244674e51b4"
+          "sha256": "c3ee2e7173fd9fa5e8312b8d76158a72699c5ff744222bc4c5d5e6be703e5825"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-Bold.woff2",
-          "sha256": "e2de14ff4ac565499e85c94e7256193a871e16626c31d4b2f75a1e584e69a645"
+          "sha256": "e08bd617315b264296432a368fbbb6110a0a0733ec55f9ca6c4881faee08fcbd"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-ExtraBold.woff2",
-          "sha256": "9c95aca6b93848ace497298e0baf15bd5819a7eb3b43be11cb8214d8da809094"
+          "sha256": "a6bcdb7e1ae0086abaab3c93cb9827767176631f7404e4ff9e13d40128a5f775"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-ExtraLight.woff2",
-          "sha256": "08e7f9f2b266aabf05852787d73956b6284b4b01f6c12a90357eb5fc0000e88d"
+          "sha256": "c7b24a663bb2b1f1b503925744ecefc6e325df8de88fcdfb07f18bcd60b08263"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-Light.woff2",
-          "sha256": "4ebdffd0bd13cca4ba5e9fa3a6f7220192e3aeb79c4c83134cd342b4f8cd61de"
+          "sha256": "627d051a5c25b22e168614a9fa63a8b661983244bab16bda4eba524c44552a24"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-Medium.woff2",
-          "sha256": "10c01f8e275d07171ee369eb1ffeac36c8fe761345f46a1c5364a1ae04916255"
+          "sha256": "36460b43f8ccd5e5fcd5fbf768a266207af5c5f6afa9c5ab4e4a2022c925470a"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-Regular.woff2",
-          "sha256": "ba0c94ce9b2a694ff073bc68ae9798b8aa871458e424cc43d39348164874d1bc"
+          "sha256": "5c8f238fd421784bc246f45f848b6d46a5292d94e2cc131c6c7f3f8ef5a956f5"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-SemiBold.woff2",
-          "sha256": "059645a745af1ece7045b78ceb2e6f19a4093d9f5ec45accb39a40f21650de73"
+          "sha256": "05a8dd5cfae09b40ff41293ddccc9030ce8fe10d4463f0a30f86e6f2eb8e4010"
         },
         {
           "path": "BloxwapSansJP/woff2/BloxwapSansJP-Thin.woff2",
-          "sha256": "343cbcd1eafa4d6bdf5a0db6bd98e7a31a4440ef416e1ac2c0c43bf8bb442cf2"
+          "sha256": "d5e3bf1ef18cf83a20792476c6c0fe7180c2ec9f6be004bbcb69b5701001a0d6"
         }
       ],
       "variableFiles": {
-        "BloxwapSansJP[wght].woff2": "d2d2f2f64909194f2729eeaaf2c55d5f002003de1581e1181b8e2a356c5e69c2"
+        "BloxwapSansJP[wght].woff2": "5043e41a6846a0dc0fab5a30a334eca969ad29e20116a682584f598a927a6d8c"
       }
     },
     "BloxwapSansKR": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSansKR.zip",
-      "sha256": "f0481a2c39c946d9540d0c558127d6bf6bcd5be167d9aca8833766b2024f7024",
+      "sha256": "a77fd354059874ac2dfe70367fa4c948f03909764461cdaddb2741edf26c28ec",
       "files": [
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-Black.woff2",
-          "sha256": "9556e6da7659df45047fcd3c1f7ab23f9410f2942cee8972d3dff622030d6467"
+          "sha256": "5116f09843d137a96ddafb98d66aa1198106031609d908e29708a8bbe211db47"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-Bold.woff2",
-          "sha256": "53c1a6c97fb689e03bf4cff93edc76354de9700e3d0d44de2557a5bc8765e8c0"
+          "sha256": "3a3b908c04a6cedff4c84b458c46c3728c33fa8aed5964427597dc736993d84e"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-ExtraBold.woff2",
-          "sha256": "4641da5a4c47dd49a63769c401a4be7e30e18139d7c63548434da9a6ca04d37a"
+          "sha256": "0b90d74bc5bd5e0f481799450b2bb4778b2695cdbc5dc9c973ac2a2f4a207fa9"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-ExtraLight.woff2",
-          "sha256": "77c7359581475784c58d821fb8ffc89efd20d7c8822697ab7cf474e06b2e47e4"
+          "sha256": "19ef8d9963ffeddc6d195a15aba8302310ff573779833f8e7d3b42bcf4637091"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-Light.woff2",
-          "sha256": "005c3d0ed2e64e708f69582c443d9d2a10e99f4d1adeee3300cb16e2bc95945b"
+          "sha256": "e91dcb34c7413a06dc64d562aa847ed5587750dafa2bfca32d622425cc604473"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-Medium.woff2",
-          "sha256": "b73b278c4249d51783193a242dec1b53a1e99c5fd76c03350203c4e957f91ddf"
+          "sha256": "6284c91caee0df9560294d04d5592692617d771930ad75b68d80af5532ad5a30"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-Regular.woff2",
-          "sha256": "ba30385d00007b57c3a1b092ed8e764219cdc90dc36b8ecfdbf8ecf86a88b5bb"
+          "sha256": "631f226f782f22b46621a81e41d3578c4bb64f6d415537988679d636f73f4a3c"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-SemiBold.woff2",
-          "sha256": "2cf6d49c66d1fb714d3b3594c10c72d1f3815d3f9716d6d915982b1255bd83ff"
+          "sha256": "0d305d4ba1b509e414f5dc75c08f9a0ddb3b5e3835e8333912b26f93a89e7b86"
         },
         {
           "path": "BloxwapSansKR/woff2/BloxwapSansKR-Thin.woff2",
-          "sha256": "ea801a7192f6c369e76d5155620dd2dbfb8d72fda8762bc94630b630c2b7106a"
+          "sha256": "3d1ad3502ad33cb5f6c235e3902269b65c2d0cde3e2b12ebe1c86943ff71bd83"
         }
       ],
       "variableFiles": {
-        "BloxwapSansKR[wght].woff2": "b80e49794cfe7150566a2de9d131072e7d41f094a26231d7338352fee2720c58"
+        "BloxwapSansKR[wght].woff2": "daf7627d8f96d3fbe182d885ae491bb3617577dbd98d0599e399348f52d05bad"
       }
     },
     "BloxwapSansSC": {
-      "tag": "v0.1.5",
+      "tag": "v0.4.0",
       "asset": "BloxwapSansSC.zip",
-      "sha256": "cb46170a25457f720e7be402e3bbfaea61d7e4e98d24decebf1077f65c7f6d8e",
+      "sha256": "3283b211e1b6a4adbf2f9c0688c927731b49b196265e6ab4d2a5f82563e9ea3e",
       "files": [
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-Black.woff2",
-          "sha256": "f5ce578e6e6c1a08dac1d0dc5deec8d4dcaccfa788d525a07fba3c9e3d930ff5"
+          "sha256": "59742a1401003f383bd77c9df05872474b1d3a23a666395cf6ace2b9901e079f"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-Bold.woff2",
-          "sha256": "9e3546c16b4034a131109b1def7bd7a51264b63920884fd936c0c5149c5c7239"
+          "sha256": "fb2b4cf8b623dee9954bca5318e6c3dda0a227bbc50661d99df948842d12041a"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-ExtraBold.woff2",
-          "sha256": "e6913514bce445a64330b7c521f5b2ee807742d462542e17c6a3d351d20e4b0b"
+          "sha256": "e9cc0f600b565b50c7b9e4d5f895afce3d250a68fca49937d8818e2856994273"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-ExtraLight.woff2",
-          "sha256": "8c867dfdd71cf2f4efbd907168ff2063424e7f2afeccd70a6a0895616dceb9b4"
+          "sha256": "87877506be7f714c9909fb582c770e4dcf3dfffc1eba1b4460f7cc394d45f910"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-Light.woff2",
-          "sha256": "e98be39c35488b28141e416e072c4552b27bfe12448d6e95454f80b9bb895c65"
+          "sha256": "be50768820efd68bd98849df8d94700156ba902f7e1d95d0eb9941c8e3f574fa"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-Medium.woff2",
-          "sha256": "448008d41456e4527658548eabae739ceab05e970e27cf96b5916b376e730421"
+          "sha256": "1166ee50cc27b2a37d550a8f34f2389be1f13ba3c363153f897c50661c2e9357"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-Regular.woff2",
-          "sha256": "092d834bc03f6ffc8a676021de0ab9444cb0efbcb6314006fe572e1fc276699f"
+          "sha256": "6469c690fcf886fa91806c67255a6296f0e13466176db1349e944994843b0aa5"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-SemiBold.woff2",
-          "sha256": "548e3d7d622dd9a68c76c4bde91cfadfbd87f9c04caabe429f86bbd0ccc7af19"
+          "sha256": "b47bf7531f34905dd16d17619d981eadced9379564978ca1820d2b130828dcf2"
         },
         {
           "path": "BloxwapSansSC/woff2/BloxwapSansSC-Thin.woff2",
-          "sha256": "5d98159fdb0b1e43b4b44a4158e5e41d699da8d5728e756e97c6b7a611a5ecef"
+          "sha256": "e83fd410f0d6174842da2b4b6a439369f65a431bc9ead29180365fce47d134e6"
         }
       ],
       "variableFiles": {
-        "BloxwapSansSC[wght].woff2": "b0bf92870d70604bea82d00cceae213de3ab1066405c092461ba3db72e863ad4"
+        "BloxwapSansSC[wght].woff2": "839617c77fc7a7f1b5e8ba8751ff445223996f55765445f7b7809782fde7b246"
       }
     }
   }

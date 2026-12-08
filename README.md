@@ -37,7 +37,7 @@ The package includes variable web fonts, Next.js loaders, and static native TTFs
 
 ## Release status
 
-`0.3.0` is the current source version; the latest published npm and GitHub release is `0.2.0`. Expect breaking changes before `1.0`.
+`0.4.0` is the current release on npm and GitHub. Expect breaking changes before `1.0`.
 
 ## Usage
 
