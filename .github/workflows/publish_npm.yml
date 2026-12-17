@@ -2,9 +2,6 @@ name: Publish to npm
 
 # Publishes the single @bloxwap/font package, including web and native assets,
 # when a GitHub release is published, or on demand.
-#
-# npm requires a GitHub-hosted runner for trusted publishing and provenance.
-# Only this publish job is exempt from the Mac-mini runner policy.
 on:
   release:
     types: [published]
@@ -19,8 +16,8 @@ concurrency:
 
 jobs:
   security:
-    # Scan and package preparation run concurrently on self-hosted runners.
-    uses: bloxwap/.github/.github/workflows/security-scan.yml@94a219e1d1b9c1767ccdc8b76edfc204273cb0f7 # v1.1.2
+    # Scan and package preparation run concurrently.
+    uses: bloxwap/.github/.github/workflows/security-scan.yml@c5218cfdc6193c34372bf94d48c9a89c0e75c9c9 # v1.2.0
     permissions:
       contents: read
     with:
@@ -31,8 +28,10 @@ jobs:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_SECURITY_WEBHOOK_URL }}
 
   prepare:
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 45
+    # Free GitHub-hosted ubuntu-24.04 gives 1 Gbps static-source download and 2s tarball
+    # upload (replacing ~57s Mac mini upload) with clean-room build hygiene.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.value }}
       published: ${{ steps.exists.outputs.published }}
@@ -92,7 +91,6 @@ jobs:
           }
           JS
 
-      # Keep release files isolated from previous runs on persistent runners.
       - name: Stage release metadata
         id: release
         run: |
@@ -105,13 +103,15 @@ jobs:
       - name: Static source cache location
         if: steps.exists.outputs.published != 'true'
         run: echo "BLOXWAP_STATIC_SOURCES_CACHE=$RUNNER_TEMP/font-static-sources-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
-      - name: Require Homebrew Python 3.12
+
+      - name: Install Python font tooling
         if: steps.exists.outputs.published != 'true'
-        working-directory: .
-        run: .github/scripts/macos-python.sh
-      - name: Install font tooling
-        if: steps.exists.outputs.published != 'true'
-        run: python -m pip install 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/font-venv"
+          "$RUNNER_TEMP/font-venv/bin/pip" install --quiet 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
+          echo "$RUNNER_TEMP/font-venv/bin" >> "$GITHUB_PATH"
+          echo "FONT_PYTHON=$RUNNER_TEMP/font-venv/bin/python" >> "$GITHUB_ENV"
 
       - name: Build and test @bloxwap/font
         if: steps.exists.outputs.published != 'true'
@@ -119,7 +119,7 @@ jobs:
           node scripts/build.mjs
           npm test
 
-      # Pack once; the hosted job publishes these exact tested bytes.
+      # Pack once; the publish job uploads these exact tested bytes.
       - name: Pack @bloxwap/font
         if: steps.exists.outputs.published != 'true'
         env:
@@ -154,9 +154,18 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-      - name: Install trusted-publishing npm CLI
+      - name: Verify bundled npm supports OIDC trusted publishing
         working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
-        run: npm install --global npm@11.6.1
+        run: |
+          set -euo pipefail
+          npm_version=$(npm --version)
+          echo "Using bundled npm $npm_version"
+          node --input-type=module -e '
+            const [maj, min, pat] = process.argv[1].split(".").map(Number);
+            if (maj < 11 || (maj === 11 && (min < 5 || (min === 5 && pat < 1)))) {
+              throw new Error("npm >= 11.5.1 is required for OIDC trusted publishing (got " + process.argv[1] + ")");
+            }
+          ' "$npm_version"
 
       # Check authentication even if this version is already published.
       - name: Verify npm publish authentication
@@ -167,72 +176,3 @@ jobs:
         if: needs.prepare.outputs.published != 'true'
         working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
         run: npm publish ./package.tgz --access public --provenance --ignore-scripts --loglevel verbose
-
-  finalize:
-    needs: publish
-    runs-on: [self-hosted, macOS, ARM64]
-    environment: npm-release
-    timeout-minutes: 35
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: npm-release
-          path: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
-          package-manager-cache: false
-      # npm accepts uploads before its publish-time scan makes them installable.
-      # https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/
-      - name: Wait for npm availability
-        working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          node --input-type=module <<'JS'
-          import { readFile } from 'node:fs/promises';
-          import { setTimeout } from 'node:timers/promises';
-          const { name, version } = JSON.parse(await readFile('package.json', 'utf8'));
-          const url = `https://registry.npmjs.org/${encodeURIComponent(name)}/${version}`;
-          for (let attempt = 0; attempt < 60; attempt++) {
-            const response = await fetch(url, {
-              headers: { 'Cache-Control': 'no-cache' },
-              signal: AbortSignal.timeout(30_000),
-            });
-            if (response.ok) {
-              const published = await response.json();
-              if (published.version !== version) throw new Error('Unexpected package version');
-              console.log(`${name}@${version} is available on npm.`);
-              process.exit(0);
-            }
-            if (response.status !== 404) throw new Error(`Registry returned HTTP ${response.status}`);
-            console.log(`Waiting for ${name}@${version} to become available (${attempt + 1}/60).`);
-            await setTimeout(15_000);
-          }
-          throw new Error(`${name}@${version} is not available yet. Check its npm publish-time scan status.`);
-          JS
-
-      # Migrate existing installs after the replacement version is available.
-      # Deprecation keeps old releases installable and points users to one package.
-      - name: Deprecate the superseded native packages
-        # npm deprecate still needs a token; OIDC only authorizes publishing.
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          set -euo pipefail
-          if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::warning::Native package deprecation skipped: npm deprecate needs a token (NPM_TOKEN)."
-            exit 0
-          fi
-          for name in @bloxwap/font-native @bloxwap/font-native-arabic @bloxwap/font-native-hebrew @bloxwap/font-native-armenian @bloxwap/font-native-georgian @bloxwap/font-native-jp @bloxwap/font-native-kr @bloxwap/font-native-sc; do
-            status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "https://registry.npmjs.org/${name/\//%2f}")"
-            if [ "$status" = '404' ]; then
-              echo "::notice::$name is already absent from npm; skipping deprecation"
-              continue
-            fi
-            if [ "$status" != '200' ]; then
-              echo "::error::Cannot check $name (HTTP $status)"
-              exit 1
-            fi
-            npm deprecate "$name@<=0.1.3" 'Use @bloxwap/font@^0.1.5. Native fonts now live at @bloxwap/font/native/<Family> and @bloxwap/font/native/assets/<Family>/<File>.ttf.'
-          done
