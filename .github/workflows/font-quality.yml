@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          clean: false
       - id: paths
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,6 +55,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          clean: false
+      - name: Selective clean (preserve node_modules)
+        run: git clean -ffdx -e node_modules -e '**/node_modules'
       # Public release downloads need no auth; a per-run temp cache avoids GitHub cache saves.
       - name: Static source cache location
         working-directory: .
@@ -68,26 +72,54 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: bun install --frozen-lockfile
-      - run: python -m pip install 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
+        with:
+          no-cache: true
+      - name: Install JS and Python font tooling in parallel
+        run: |
+          set -euo pipefail
+          venv="$HOME/.cache/bloxwap-font/npm-venv-4.66.1-1.2.1"
+          bun install --frozen-lockfile & p_bun=$!
+          (
+            if [ ! -x "$venv/bin/python" ]; then
+              mkdir -p "$(dirname "$venv")"
+              tmp_venv="$RUNNER_TEMP/npm-venv"
+              python -m venv "$tmp_venv"
+              "$tmp_venv/bin/pip" install --quiet 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
+              mv -n "$tmp_venv" "$venv" 2>/dev/null || rm -rf "$tmp_venv"
+            fi
+          ) & p_py=$!
+          rc=0
+          wait "$p_bun" || rc=1
+          wait "$p_py" || rc=1
+          [ "$rc" -eq 0 ] && echo "$venv/bin" >> "$GITHUB_PATH"
+          exit "$rc"
       # Do not save generated fonts with actions/cache: generate is ~1 min, but
       # GitHub cache save of this tree has taken 41–887s on these minis.
       # Fetch public, hash-pinned family zips only when dist sources are absent.
       # Use job-local storage without a GitHub cache save.
       - name: Generate package fonts
-        run: node packages/npm/scripts/build.mjs
-      # Tests read the same verified zip sources.
-      - run: npm test --prefix packages/npm
-      - run: cd apps/next-fixture && bun run check && bun run typecheck:tsc && bun run build && node check-export.mjs
-      - name: Check the packed distribution
-        working-directory: packages/npm
-        run: npm pack --ignore-scripts --json > packed.json
+        run: |
+          export PATH="$HOME/.cache/bloxwap-font/npm-venv-4.66.1-1.2.1/bin:$PATH"
+          node packages/npm/scripts/build.mjs
+      # Run npm package tests, next-fixture check/build, and npm pack in parallel.
+      - name: Test package, build next-fixture, and check packed tarball in parallel
+        run: |
+          set -euo pipefail
+          npm test --prefix packages/npm & p1=$!
+          (cd apps/next-fixture && bun run check && bun run typecheck:tsc && bun run build && node check-export.mjs) & p2=$!
+          (cd packages/npm && npm pack --ignore-scripts --json > packed.json) & p3=$!
+          rc=0
+          for pid in "$p1" "$p2" "$p3"; do wait "$pid" || rc=1; done
+          exit "$rc"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: github.event_name == 'workflow_dispatch' || failure()
         with:
           name: font-candidate
           path: |
             packages/npm/*.tgz
             packages/npm/manifest.json
+          compression-level: 0
+          retention-days: 7
 
   docs-build:
     needs: changes
@@ -104,21 +136,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          clean: false
+      - name: Selective clean (preserve node_modules)
+        run: git clean -ffdx -e node_modules -e '**/node_modules'
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
       - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun scripts/check-typecheck-pins.mjs
-      - run: bun run typecheck
-      # Docs only. next-fixture's tsc import of native types runs in the assets job after the package build.
-      - run: cd apps/docs && bun run typecheck:tsc
-      - run: bun run docs:build
-      - run: cd apps/docs && bun run test:unit
-      # Do not save ~/Library/Caches/ms-playwright with actions/cache: the folder
-      # is shared on-disk across jobs on these minis, and cache save stalls ~24
-      # minutes for ~1.5 GB (hig quality.yml, monorepo #4603). playwright install
-      # uses the on-disk cache.
-      - name: Install Playwright browsers
-        run: cd apps/docs && bunx playwright install chromium webkit
+      - name: Lint, typecheck, docs build, unit tests, and Playwright check in parallel
+        run: |
+          set -euo pipefail
+          bun run lint & p1=$!
+          bun scripts/check-typecheck-pins.mjs & p2=$!
+          bun run typecheck & p3=$!
+          (cd apps/docs && bun run typecheck:tsc) & p4=$!
+          bun run docs:build & p5=$!
+          (cd apps/docs && bun run test:unit) & p6=$!
+          (
+            cd apps/docs
+            if ! node -e "const fs = require('fs'), { chromium, webkit } = require('playwright'); process.exit(fs.existsSync(chromium.executablePath()) && fs.existsSync(webkit.executablePath()) ? 0 : 1)" 2>/dev/null; then
+              bunx playwright install chromium webkit
+            fi
+          ) & p7=$!
+          rc=0
+          for pid in "$p1" "$p2" "$p3" "$p4" "$p5" "$p6" "$p7"; do wait "$pid" || rc=1; done
+          exit "$rc"
       - name: Production browser checks
         run: |
           set -euo pipefail
@@ -142,12 +184,13 @@ jobs:
           # One active page avoids oversubscribing the runner while shaping the full font catalog.
           bunx playwright test --project=chromium --project=webkit --workers=1
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        if: always()
+        if: failure()
         with:
           name: docs-test-evidence
           path: |
             apps/docs/test-results
             apps/docs/playwright-report
+          retention-days: 7
 
   font-toolchain:
     needs: changes
@@ -159,6 +202,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          clean: false
       - name: Python 3.12 toolchain
         run: |
           set -euo pipefail
