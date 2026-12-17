@@ -10,13 +10,14 @@ Mac mini jobs do not call `apt`, `sudo`, or `playwright install --with-deps`. Sy
 
 ## npm trusted publishing exception
 
-[npm trusted publishing and provenance require GitHub-hosted runners](https://docs.npmjs.com/trusted-publishers/). Only `publish` in `publish_npm.yml` runs on GitHub-hosted `ubuntu-24.04`. The `security` and `prepare` jobs run concurrently on the minis. `prepare` validates the release version, checks npm, then builds, tests, and packs with Node 24, Python 3.12, and pinned pip dependencies. It uploads the tarball and release metadata without additional compression. Already-published versions skip building and packing.
+[npm trusted publishing and provenance require GitHub-hosted runners](https://docs.npmjs.com/trusted-publishers/). Only `publish` in `publish_npm.yml` runs on GitHub-hosted `ubuntu-24.04`. The workflow uses a 3-job `[security, prepare] -> publish` DAG (the legacy `finalize` polling/deprecation job has been removed):
 
-After both jobs succeed, `publish` downloads the artifact, installs npm 11.6.1, checks authentication, and publishes the prepared tarball with `--ignore-scripts`; it needs no checkout, Python, build, or tests. The self-hosted `finalize` job waits for npm availability and deprecates superseded native packages. The workflow-wide release lock remains to prevent competing publishes; independent security and preparation work can use separate available runners.
+- `security` and `prepare` run concurrently on `[self-hosted, macOS, ARM64]`. `prepare` checks out with `persist-credentials: false`, validates that `RELEASE_TAG == v$PACKAGE_VERSION` (via `env:`), checks the npm registry (`published=true/false`), and runs fast release unit tests (`packages/npm/scripts/build.test.mjs` and `packages/npm/scripts/check-publish-auth.test.mjs`) with zero 120 MB tarball artifact upload over the Mac mini uplink.
+- After both jobs succeed (and only when `needs.prepare.outputs.published != 'true'`), `publish` runs clean-room on `ubuntu-24.04` under `environment: npm-release` with `permissions: { contents: read, id-token: write }`. It sets up Node 24 (`package-manager-cache: false`, using Node 24's bundled `npm >= 11.5.1` without `npm install --global npm@11.6.1`), creates an isolated `$RUNNER_TEMP/font-venv` with Python 3.12 and pinned `fonttools[woff,unicode]==4.66.1` + `brotli==1.2.1`, runs `node packages/npm/scripts/build.mjs` over datacenter gigabit bandwidth, packs once (`npm pack --ignore-scripts`), verifies OIDC auth via `node packages/npm/scripts/check-publish-auth.mjs`, and publishes with `--access public --provenance --ignore-scripts`.
 
-Configure the GitHub `npm-release` environment with required reviewers; the workflow references this environment, but required reviewers must be configured in repository settings. Both `publish` and `finalize` use this environment so environment-scoped tokens remain available. Only `publish` grants `id-token: write`, alongside `contents: read`, and publishes with `--provenance` through OIDC trusted publishing.
+Configure the GitHub `npm-release` environment with required reviewers; the workflow references this environment, but required reviewers must be configured in repository settings. The workflow-wide `publish-npm` concurrency lock prevents competing publishes.
 
-Keep the `@bloxwap/font` Trusted Publisher bound to organization `bloxwap`, repository `font`, workflow filename `publish_npm.yml`, and environment `npm-release`. `@bloxwap/font@0.2.0` already published this way with SLSA provenance, and the transitional `NPM_TOKEN` fallback has been removed from the auth-check and publish steps. The authentication check accepts GitHub OIDC without a token. `npm deprecate` cannot use OIDC, so the superseded native-package deprecation step still reads `NPM_TOKEN` when present and emits a warning and skips when the token is absent.
+Keep the `@bloxwap/font` Trusted Publisher bound to organization `bloxwap`, repository `font`, workflow filename `publish_npm.yml`, and environment `npm-release`. `@bloxwap/font@0.2.0` already published this way with SLSA provenance, and `NPM_TOKEN` is no longer used in the publish workflow.
 
 ## Runner labels
 
@@ -35,7 +36,7 @@ Install these on the runner account **before** the machine picks up jobs. Homebr
 ### Operating system
 
 - macOS on Apple Silicon
-- Xcode Command Line Tools (`xcode-select --install`) for Playwright WebKit and any native Python wheel fallback
+- Xcode Command Line Tools (`xcode-select --install`) for Playwright and any native Python wheel fallback
 
 ### Always on `PATH`
 
@@ -43,67 +44,56 @@ Install these on the runner account **before** the machine picks up jobs. Homebr
 | --- | --- |
 | `bash` | Default `run:` shell (macOS 3.2 is enough) |
 | `git` | `actions/checkout` |
-| `curl` | Docs preview readiness check |
-| `gh` | Path filter in Font delivery quality (`changes`) |
+| `curl` | Docs preview readiness check and SHA-256-verified `uv` bootstrap |
+| `gh` | Inlined path filter in Font delivery quality (`docs`) |
 | `gtar` | `actions/upload-pages-artifact` on macOS (Homebrew `gnu-tar`; the action invokes `gtar`, not BSD `tar`) |
-| `python3.12` | Font package generate and test on minis (`brew install python@3.12`) |
 
 ```sh
-brew install gh gnu-tar python@3.12
+brew install gh gnu-tar
 # gtar must resolve as the binary name `gtar` (Homebrew ships it that way)
-# python3.12 must be on PATH (Homebrew does this for python@3.12)
 ```
 
-`prepare` uses `.github/scripts/macos-python.sh` instead of `actions/setup-python`, whose macOS tool-cache location is not writable on the minis. The helper uses Python 3.12 in a per-job venv and falls back to a uv-managed Python when the runner does not have Python 3.12 installed.
+### Installed by workflow actions and persistent runner caches
 
-### Installed by workflow actions (do not pre-provision unless you want faster cold starts)
-
-| Tool | Action | Jobs |
+| Tool | Source | Jobs |
 | --- | --- | --- |
-| Bun | `oven-sh/setup-bun@v2` | docs build/deploy, font quality, browser shards |
-| Node.js 24 | `actions/setup-node@v7` | npm pack/test, next-fixture, publish |
-| Playwright browsers | `bunx playwright install <browser>` (no OS-deps flag) | `docs-browser` matrix: Chromium, WebKit |
+| Bun `1.4.2` | `oven-sh/setup-bun@v2.2.0` (`no-cache: true` in `docs.yml`) | `Documentation / build`, `Font delivery quality / docs` |
+| Node.js `24` | `actions/setup-node@v7.1.0` (`package-manager-cache: false`) | `Font delivery quality / docs`, `Publish to npm / prepare`, `Publish to npm / publish` |
+| `uv 0.13.6` + Python 3.12 venv | SHA-256-verified `uv` release tarball + persistent `$HOME/.cache/bloxwap-font/venv-<sha256>` (keyed by `packages/font/requirements.txt`) | `Font delivery quality / docs` (`assets` / `toolchain` scopes; replaces `.github/scripts/macos-python.sh`) |
+| Playwright Chromium | `bunx playwright install chromium` (no OS-deps flag) | `Font delivery quality / docs` (`--project=chromium --workers=4`) |
 
-Playwright browsers live on the mini at `~/Library/Caches/ms-playwright`. That directory must be writable by the runner user. Do **not** save it with `actions/cache`: the folder is already shared on disk, and GitHub cache save of Chromium or WebKit stalls ~24 minutes for ~1.5 GB (same as hig / monorepo #4603). `bunx playwright install` uses the on-disk cache.
+Playwright browsers live on the mini at `~/Library/Caches/ms-playwright`. That directory must be writable by the runner user. Do **not** save it with `actions/cache`: the folder is already shared on disk, and GitHub cache save stalls ~24 minutes for ~1.5 GB (same as `hig` / monorepo #4603). `bunx playwright install chromium` reuses the on-disk cache.
 
-### Python packages (user-level, per job)
+### Persistent on-disk caches (Mac minis)
 
-Jobs run `python -m pip install` without `sudo`:
-
-- `fonttools[woff,unicode]==4.66.1`
-- `brotli==1.2.1`
-
-### Writable locations
-
-- `$RUNNER_TEMP` — preview logs, path-filter file lists, Pages tarball, Python venv
-- `$HOME/Library/Caches/ms-playwright` — Playwright browser cache (on-disk only; not `actions/cache`)
-- Tool caches used by `setup-bun` and `setup-node` (local on the mini; jobs do not enable `cache: npm`)
+- `$HOME/.cache/bloxwap-font/venv-<sha256>` — persistent Python 3.12 `uv` virtualenv keyed by `packages/font/requirements.txt` (includes `fonttools[ufo,woff,unicode]==4.66.1`, `brotli==1.2.1`, and the full font build toolchain)
+- `$HOME/.cache/bloxwap-font/static-sources/<tag>/` — SHA-256-verified static release ZIP cache used by `packages/npm/scripts/static_sources.py` (never overridden to `$RUNNER_TEMP`)
+- `$HOME/Library/Caches/ms-playwright` — Playwright browser cache (on-disk only; never `actions/cache`)
+- `$RUNNER_TEMP` — preview logs, path-filter file lists, parallel check logs, Pages tarball, and ephemeral `ubuntu-24.04` publish venv/tarball
+- Tool caches used by `setup-bun` and `setup-node` (local on the mini; jobs set `package-manager-cache: false`)
 
 ### Network
 
-The runner must reach GitHub (git, APIs, Actions artifacts/cache, Pages, OIDC), `registry.npmjs.org`, the Bun registry, PyPI, and Playwright's browser CDN.
+The runner must reach GitHub (git, APIs, Actions artifacts, Pages, OIDC), `registry.npmjs.org`, the Bun registry, PyPI, and Playwright's browser CDN.
 
 ### Permissions
 
-- GitHub Pages deploy (`Documentation` / `deploy`): `pages: write` and `id-token: write`
-- npm publish (`Publish to npm`): `contents: read`, `id-token: write`, and the `npm-release` environment
+- GitHub Pages deploy (`Documentation / deploy`): `pages: write` and `id-token: write`
+- npm publish (`Publish to npm / publish`): `contents: read`, `id-token: write`, and the `npm-release` environment
 
 GitHub Pages uses OIDC on the self-hosted runners; npm uses the GitHub-hosted exception above. Keep the runner application updated.
 
-## Jobs
+## Workflows and jobs
+
+Redundant standalone workflows (`static-sources.yml` and `hig-drift.yml`), `.github/scripts/macos-python.sh`, and `publish_npm.yml / finalize` have been removed.
 
 | Workflow | Job | Notes |
 | --- | --- | --- |
-| Documentation | `build` | Lint/typecheck/build docs; uploads Pages artifact (`gtar`) on `main` / dispatch, not on PRs |
-| Documentation | `deploy` | GitHub Pages, `main` only |
-| Font delivery quality | `changes` | Path filter via `gh`; aggregator inputs |
-| Font delivery quality | `assets` | Font package generate, tests, next-fixture, pack (no GitHub `font-build` cache) |
-| Font delivery quality | `docs-build` | Lint, typecheck, docs build, unit tests |
-| Font delivery quality | `docs-browser` | Matrix `chromium` / `webkit`, `--workers=1` |
-| Font delivery quality | `docs` | Required-check aggregator; skip is success |
-| Publish to npm | `security` | Self-hosted release scan; runs concurrently with `prepare` |
-| Publish to npm | `prepare` | Self-hosted version checks, build, tests, and tarball upload |
-| Publish to npm | `finalize` | Self-hosted npm availability check and legacy-package deprecation; `npm-release` environment |
-| Publish to npm | `publish` | GitHub-hosted `ubuntu-24.04`; `npm-release`; OIDC with transitional token fallback and provenance; release / workflow_dispatch |
-
-A single Mac mini will serialize the browser matrix. That is expected. Playwright coverage is Chromium and WebKit.
+| Documentation (`docs.yml`) | `security` | Self-hosted release scan (`push: [main]` / `workflow_dispatch`); runs in parallel with `build` |
+| Documentation (`docs.yml`) | `build` | `bun run docs:build` and Pages artifact upload (`gtar`); no duplicate PR trigger |
+| Documentation (`docs.yml`) | `deploy` | GitHub Pages deploy (`github-pages`, `main` only) |
+| Font delivery quality (`font-quality.yml`) | `docs` | Single consolidated shared-checkout job (preserves required check `Font delivery quality / docs`): inlines `scripts/ci-paths.sh` (allow-listed PRs exit in ~5s), runs active `docs` / `assets` / `toolchain` scopes in parallel (`& ... wait`), folds optional HIG drift check (`bloxwap/hig@0e239442...`), runs Chromium `--workers=4` Playwright smoke, and uploads `docs-test-evidence` only on failure |
+| Publish to npm (`publish_npm.yml`) | `security` | Self-hosted release scan; runs in parallel with `prepare` |
+| Publish to npm (`publish_npm.yml`) | `prepare` | Self-hosted tag/registry validation and fast unit checks (no tarball upload) |
+| Publish to npm (`publish_npm.yml`) | `publish` | GitHub-hosted `ubuntu-24.04`; `npm-release`; clean-room Python 3.12 build, single `npm pack`, OIDC auth check, and `--provenance` publish with Node 24's bundled npm |
+| Security (`security-pr.yml`, `security-nightly.yml`, `security-weekly.yml`) | `gate`, `scan`, `semgrep` | Org-mandated security workflows (including enforced `actionlint` + `zizmor` medium+ on workflow changes) |

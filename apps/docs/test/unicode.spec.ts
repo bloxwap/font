@@ -28,43 +28,46 @@ const cases = [
     label: 'Hyphen-minus, Greater-than sign, ligature via calt', feature: 'calt' },
 ];
 
-for (const sample of cases) {
-  test(`${sample.title}: copy and tester preserve source Unicode`, async ({ page }) => {
-    await page.goto(live!);
-    const glyphs = page.locator('#glyphs');
-    const tester = page.locator('#tester');
-    if (sample.feature === 'calt') {
-      await tester.getByRole('radiogroup', { name: 'Tester typeface', exact: true })
-        .getByRole('radio', { name: 'Mono', exact: true }).click();
-      const calt = tester.getByRole('group', { name: 'OpenType features', exact: true })
-        .getByRole('button', { name: /^calt\b/ });
-      await expect(calt).toHaveAttribute('aria-pressed', 'true');
-      await calt.click();
-      await expect(calt).toHaveAttribute('aria-pressed', 'false');
-      await expect(tester.locator('.t-text')).toHaveCSS('font-feature-settings', '"calt" 0');
-    }
-    await glyphs.getByRole('radiogroup', { name: 'Glyph browser typeface', exact: true })
-      .getByRole('radio', { name: sample.family, exact: true }).click();
-    await glyphs.getByRole('searchbox', { name: 'Search glyphs' }).fill(sample.query);
-    const cell = glyphs.getByRole('option', { name: sample.label, exact: true });
-    await expect(cell).toBeVisible();
-    await cell.click();
-    await expect.poll(() => page.evaluate(() => (window as typeof window & { copiedText: string }).copiedText))
-      .toBe(sample.source);
-    await page.evaluate(() => { (window as typeof window & { copiedText: string }).copiedText = ''; });
-    await glyphs.getByRole('button', { name: 'Copy character', exact: true }).click();
-    await expect.poll(() => page.evaluate(() => (window as typeof window & { copiedText: string }).copiedText))
-      .toBe(sample.source);
-    await glyphs.getByRole('button', { name: 'Use in tester', exact: true }).click();
-    await expect(tester.locator('.t-text')).toHaveText(sample.tester);
-    if (sample.feature) {
-      await expect(tester.getByRole('group', { name: 'OpenType features', exact: true })
-        .getByRole('button', { name: new RegExp(`^${sample.feature}\\b`) })).toHaveAttribute('aria-pressed', 'true');
-      if (sample.feature === 'ss01') await expect(tester.locator('.t-text')).toHaveCSS('font-feature-settings', '"ss01"');
-      if (sample.feature === 'calt') await expect(tester.locator('.t-text')).toHaveCSS('font-feature-settings', 'normal');
-    }
-  });
-}
+test('copy and tester preserve source Unicode across scripts, alternates and ligatures', async ({ page }) => {
+  await page.goto(live!);
+  const glyphs = page.locator('#glyphs');
+  const tester = page.locator('#tester');
+  for (const sample of cases) {
+    await test.step(sample.title, async () => {
+      await page.evaluate(() => { (window as typeof window & { copiedText: string }).copiedText = ''; });
+      if (sample.feature === 'calt') {
+        await tester.getByRole('radiogroup', { name: 'Tester typeface', exact: true })
+          .getByRole('radio', { name: 'Mono', exact: true }).click();
+        const calt = tester.getByRole('group', { name: 'OpenType features', exact: true })
+          .getByRole('button', { name: /^calt\b/ });
+        await expect(calt).toHaveAttribute('aria-pressed', 'true');
+        await calt.click();
+        await expect(calt).toHaveAttribute('aria-pressed', 'false');
+        await expect(tester.locator('.t-text')).toHaveCSS('font-feature-settings', '"calt" 0');
+      }
+      await glyphs.getByRole('radiogroup', { name: 'Glyph browser typeface', exact: true })
+        .getByRole('radio', { name: sample.family, exact: true }).click();
+      await glyphs.getByRole('searchbox', { name: 'Search glyphs' }).fill(sample.query);
+      const cell = glyphs.getByRole('option', { name: sample.label, exact: true });
+      await expect(cell).toBeVisible();
+      await cell.click();
+      await expect.poll(() => page.evaluate(() => (window as typeof window & { copiedText: string }).copiedText))
+        .toBe(sample.source);
+      await page.evaluate(() => { (window as typeof window & { copiedText: string }).copiedText = ''; });
+      await glyphs.getByRole('button', { name: 'Copy character', exact: true }).click();
+      await expect.poll(() => page.evaluate(() => (window as typeof window & { copiedText: string }).copiedText))
+        .toBe(sample.source);
+      await glyphs.getByRole('button', { name: 'Use in tester', exact: true }).click();
+      await expect(tester.locator('.t-text')).toHaveText(sample.tester);
+      if (sample.feature) {
+        await expect(tester.getByRole('group', { name: 'OpenType features', exact: true })
+          .getByRole('button', { name: new RegExp(`^${sample.feature}\\b`) })).toHaveAttribute('aria-pressed', 'true');
+        if (sample.feature === 'ss01') await expect(tester.locator('.t-text')).toHaveCSS('font-feature-settings', '"ss01"');
+        if (sample.feature === 'calt') await expect(tester.locator('.t-text')).toHaveCSS('font-feature-settings', 'normal');
+      }
+    });
+  }
+});
 
 test('Unicode names are searchable and unreachable glyphs cannot be copied', async ({ page }) => {
   let releaseGlyphs!: () => void;

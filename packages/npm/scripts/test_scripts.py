@@ -292,8 +292,10 @@ class StaticSourcesUnitTests(unittest.TestCase):
                     static_sources.main()
             self.assertEqual(mock_res.call_count, 2)
 
-        # Exercise __main__ guard of static_sources.py.
-        with patch.object(sys, 'argv', [str(SCRIPTS_DIR / 'static_sources.py'), 'verify', '--family', 'BloxwapPixel']):
+        # Exercise __main__ guard of static_sources.py without live disk/network verification.
+        empty_lock = dict(schemaVersion=1, license='OFL-1.1', families={})
+        with patch.object(json, 'loads', return_value=empty_lock), \
+             patch.object(sys, 'argv', [str(SCRIPTS_DIR / 'static_sources.py'), 'verify']):
             runpy.run_path(str(SCRIPTS_DIR / 'static_sources.py'), run_name='__main__')
 
 

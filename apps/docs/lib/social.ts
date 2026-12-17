@@ -4,7 +4,7 @@ import { basePath, siteUrl } from './site';
 export const socialImageSize = { width: 1200, height: 630 };
 export const homeSocial = {
   title: 'Bloxwap Font',
-  description: 'Rounded typefaces for interfaces, code and screens — Sans, Mono and Pixel, with Arabic, Armenian, Georgian, Hebrew, Japanese, Korean and Chinese companions. Free and open source under the SIL OFL 1.1.',
+  description: 'Rounded typefaces for interfaces, code, and screens — Sans, Mono, and Pixel, with Arabic, Armenian, Georgian, Hebrew, Japanese, Korean, and Chinese companions. Free and open source under the SIL OFL 1.1.',
 };
 
 /** Explicit PNG paths work on GitHub Pages without a running image service. */
@@ -24,8 +24,12 @@ export function socialMetadata({ title, description, path, imagePath }: {
   imagePath: string;
 }): Pick<Metadata, 'openGraph' | 'twitter' | 'alternates'> {
   const absolute = (pathname: string) => new URL(`${basePath}${pathname}`, siteUrl).href;
-  const image = { url: absolute(imagePath), ...socialImageSize, alt: `Bloxwap Font — ${title}` };
   const socialTitle = title === 'Bloxwap Font' ? 'Bloxwap Font — Sans, Mono & Pixel typefaces' : `${title} · Bloxwap Font`;
+  const image = {
+    url: absolute(imagePath),
+    ...socialImageSize,
+    alt: title === 'Bloxwap Font' ? socialTitle : `Bloxwap Font — ${title}`,
+  };
   return {
     alternates: { canonical: absolute(path) },
     openGraph: {

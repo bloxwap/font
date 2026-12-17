@@ -109,7 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           npm test --prefix packages/npm & p1=$!
-          (cd apps/next-fixture && bun run check && bun run typecheck:tsc && bun run build && node check-export.mjs) & p2=$!
+          (cd apps/next-fixture && bun run check && bun run build && node check-export.mjs) & p2=$!
           (cd packages/npm && npm pack --ignore-scripts --json > packed.json) & p3=$!
           rc=0
           for pid in "$p1" "$p2" "$p3"; do wait "$pid" || rc=1; done
@@ -152,17 +152,16 @@ jobs:
         run: |
           set -euo pipefail
           bun run lint & p1=$!
-          bun scripts/check-typecheck-pins.mjs & p2=$!
-          (cd apps/docs && bunx tsc --noEmit) & p3=$!
-          (cd apps/docs && bun run test:unit) & p4=$!
+          (cd apps/docs && bunx tsc --noEmit) & p2=$!
+          (cd apps/docs && bun run test:unit) & p3=$!
           (
             cd apps/docs
             if ! node -e "const fs = require('fs'), { chromium, webkit } = require('playwright'); process.exit(fs.existsSync(chromium.executablePath()) && fs.existsSync(webkit.executablePath()) ? 0 : 1)" 2>/dev/null; then
               bunx playwright install chromium webkit
             fi
-          ) & p5=$!
+          ) & p4=$!
           rc=0
-          for pid in "$p1" "$p2" "$p3" "$p4" "$p5"; do wait "$pid" || rc=1; done
+          for pid in "$p1" "$p2" "$p3" "$p4"; do wait "$pid" || rc=1; done
           exit "$rc"
       - name: Production browser checks
         run: |

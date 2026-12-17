@@ -4,7 +4,7 @@ import { assetUrl } from '@/lib/site';
 const COLUMNS: [string, [string, string][]][] = [
   ['Product', [['Home', 'https://bloxwap.com'], ['Web', 'https://bloxwap.app'], ['Pro', 'https://bloxwap.pro'], ['App', 'https://bloxwap.com/#app']]],
   ['Social', [['X', 'https://x.com/bloxwap'], ['Telegram', 'https://t.me/bloxwap'], ['Discord', 'https://discord.com/invite/cEfkcg6JHT'], ['Reddit', 'https://www.reddit.com/r/Bloxwap/']]],
-  ['Open source', [['Chart SDK', 'https://bloxwap.github.io/chart/'], ['Hyperliquid SDK', 'https://bloxwap.github.io/hyperliquid/'], ['SFX', 'https://bloxwap.github.io/sfx/'], ['GitHub', 'https://github.com/bloxwap']]],
+  ['Company', [['Blog', 'https://bloxwap.com/blog'], ['Docs', 'https://bloxwap.com/docs'], ['GitHub', 'https://github.com/bloxwap'], ['Contact', 'mailto:support@bloxwap.com']]],
 ];
 
 /** The Bloxwap site footer: brand, three link columns, and the legal row. */
@@ -12,7 +12,7 @@ export function SiteFooter() {
   return <footer className="site-footer">
     <div className="footer-grid">
       <div className="footer-brand">
-        <a className="footer-lockup" href="https://bloxwap.github.io/" aria-label="Bloxwap on GitHub">
+        <a className="footer-lockup" href="https://bloxwap.com" aria-label="Bloxwap">
           {/* Supplied Bloxwap artwork (brand lockups); the marks are never redrawn. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={assetUrl('/logos/bloxwap-lockup.svg')} alt="" width={151} height={36} loading="lazy" decoding="async" />

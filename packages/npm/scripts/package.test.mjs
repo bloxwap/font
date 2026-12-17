@@ -2,8 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 const root = new URL('../', import.meta.url);
 const nativeRoot = new URL('native/', root);
 const manifest = JSON.parse(await readFile(new URL('manifest.json',root)));
@@ -81,15 +79,44 @@ test('native family maps have exact registration keys and isolated CommonJS scop
   }
  }
 });
+async function collectPackedFiles(pkgRoot, entries) {
+ const files = new Map();
+ const walk = async (rel) => {
+  const url = new URL(rel, pkgRoot);
+  const info = await stat(url);
+  if (info.isFile()) {
+   files.set(rel, info.size);
+   return;
+  }
+  if (info.isDirectory()) {
+   const children = await readdir(url, { withFileTypes: true });
+   await Promise.all(children.map(async (child) => {
+    if (child.name === '.DS_Store') return;
+    const childRel = `${rel}/${child.name}`;
+    if (child.isDirectory()) {
+     await walk(childRel);
+    } else if (child.isFile()) {
+     files.set(childRel, (await stat(new URL(childRel, pkgRoot))).size);
+    }
+   }));
+  }
+ };
+ await Promise.all([...new Set(['package.json', ...entries])].map((entry) => walk(entry.replace(/^\.\/|\/$/g, ''))));
+ return [...files.entries()].map(([path, size]) => ({ path, size }));
+}
 test('single npm distribution contains the complete catalog with selective asset exports',async()=>{
- const {stdout}=await promisify(execFile)('npm',['pack','--dry-run','--json','--ignore-scripts'],{cwd:root,maxBuffer:10*1024*1024});
- const [pack]=JSON.parse(stdout);
- assert.ok(pack.unpackedSize<=300_000_000,`unpacked size ${pack.unpackedSize} exceeds 300 MB`);
- const packedFonts=pack.files.filter(f=>/\.(ttf|woff2)$/.test(f.path));
+ assert.ok(Array.isArray(pkg.files) && pkg.files.length > 0);
+ const packedFiles = await collectPackedFiles(root, pkg.files);
+ const unpackedSize = packedFiles.reduce((sum, file) => sum + file.size, 0);
+ assert.ok(unpackedSize<=300_000_000,`unpacked size ${unpackedSize} exceeds 300 MB`);
+ assert.ok(!packedFiles.some(f=>f.path.startsWith('scripts/') || f.path.endsWith('.tgz') || f.path==='static-sources.json'));
+ const packedFonts=packedFiles.filter(f=>/\.(ttf|woff2)$/.test(f.path));
  assert.deepEqual(packedFonts.map(f=>f.path).sort(),manifest.faces.map(f=>f.path).sort());
  assert.equal(packedFonts.filter(f=>f.path.endsWith('.ttf')).length,216);
- assert.ok(pack.files.some(f=>f.path==='native/package.json'));
- assert.ok(pack.files.some(f=>f.path==='LICENSE'));
+ assert.ok(packedFiles.some(f=>f.path==='native/package.json'));
+ assert.ok(packedFiles.some(f=>f.path==='LICENSE'));
+ assert.ok(packedFiles.some(f=>f.path==='README.md'));
+ assert.ok(packedFiles.some(f=>f.path==='package.json'));
  assert.equal(await readFile(new URL('native/LICENSE', root), 'utf8'), await readFile(new URL('LICENSE', root), 'utf8'));
  assert.equal(pkg.license,'OFL-1.1');
  assert.equal(pkg.name,'@bloxwap/font');

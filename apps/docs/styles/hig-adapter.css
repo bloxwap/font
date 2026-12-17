@@ -1,6 +1,7 @@
 /* Host aliases onto the HIG semantic variables from @bloxwap/hig/tokens/css. Fumadocs owns routing/search. */
 :root {
-  --control-target: var(--hig-button);
+  --docs-target-size: var(--hig-button);
+  --control-target: var(--docs-target-size);
   --bloxwap-green: var(--hig-action); --bloxwap-blue: var(--hig-info);
   --bloxwap-black: var(--hig-background);
   --background: var(--hig-background); --foreground: var(--hig-text);
@@ -15,19 +16,7 @@
   --code-string: var(--hig-action);
   --code-number: color-mix(in oklab, var(--hig-info) 60%, var(--hig-text));
   --code-type: var(--code-number);
-  --code-keyword: var(--hig-info);
-}
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --code-keyword: var(--hig-negative);
 }
 
 @theme {

@@ -7,7 +7,7 @@
 //   mono-scripts.css          "Bloxwap Mono Scripts": the same for Mono (src/mono.js)
 //   LICENSE                   SIL Open Font License 1.1
 import { execFileSync } from 'node:child_process';
-import { constants as fsConstants } from 'node:fs';
+import { accessSync, constants as fsConstants } from 'node:fs';
 import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,7 +55,18 @@ export async function syncText(dst, content) {
   return true;
 }
 
-export function runFaces(pkgDir, python = process.env.FONT_PYTHON ?? 'python3') {
+export function resolvePython(pkgDir, env = process.env) {
+  if (env.FONT_PYTHON) return env.FONT_PYTHON;
+  const venvPython = join(pkgDir, '../font/.venv/bin/python');
+  try {
+    accessSync(venvPython, fsConstants.X_OK);
+    return venvPython;
+  } catch {
+    return 'python3';
+  }
+}
+
+export function runFaces(pkgDir, python = resolvePython(pkgDir)) {
   execFileSync(python, [join(pkgDir, 'scripts/faces.py')], { stdio: 'inherit' });
 }
 

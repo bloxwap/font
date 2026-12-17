@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest.mock import patch
 
@@ -92,6 +93,9 @@ class StaticCompileTests(unittest.TestCase):
             # Reference is the original serial interpolation and separate CLI
             # invocations, independent of the optimized helper and shared state.
             doc = DesignSpaceDocument.fromfile(ds)
+            for fmt in ("otf", "ttf"):
+                (expected / fmt).mkdir(exist_ok=True)
+            cli_jobs = []
             for _loc, sub in splitInterpolable(doc):
                 sub.loadSourceFonts(ufoLib2.Font.open)
                 inst = Instantiator.from_designspace(sub, round_geometry=True)
@@ -102,11 +106,15 @@ class StaticCompileTests(unittest.TestCase):
                         filt = "bwfont.ufo2ft_filters::RobustRemoveOverlapsFilter"
                         if fmt == "ttf":
                             filt += "(pre=True)"
-                        subprocess.run([sys.executable, "-m", "fontmake", "-u", str(ufo),
-                                        "-o", fmt, "--output-dir", str(expected / fmt),
-                                        "--keep-overlaps", "--filter", filt],
-                                       env=env, check=True, stdout=subprocess.DEVNULL,
-                                       stderr=subprocess.PIPE)
+                        cli_jobs.append([sys.executable, "-m", "fontmake", "-u", str(ufo),
+                                         "-o", fmt, "--output-dir", str(expected / fmt),
+                                         "--keep-overlaps", "--filter", filt])
+            with ThreadPoolExecutor(max_workers=len(cli_jobs)) as pool:
+                futures = [pool.submit(subprocess.run, cmd, env=env, check=True,
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                           for cmd in cli_jobs]
+                for future in futures:
+                    future.result()
             with patch.object(featureCompiler, "addOpenTypeFeaturesFromString",
                               wraps=featureCompiler.addOpenTypeFeaturesFromString) as build:
                 for group, index, filename in instance_descriptors(ds):

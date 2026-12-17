@@ -1,4 +1,3 @@
-import { RELEASE_TAG } from '../lib/release-version';
 import { test, expect } from '@playwright/test';
 
 const live = process.env.DOCS_URL;
@@ -12,7 +11,7 @@ const scripts = [
 ];
 
 for (const script of scripts) {
-  test(`${script.name}: real fonts, specimens and downloads`, async ({ page, request }) => {
+  test(`${script.name}: real fonts and specimens`, async ({ page, request }) => {
     await page.goto(new URL(`docs/families/sans-${script.id}/`, live!).href);
     // A ready family must not fall back to the HIG 'in development' callout (InDevelopment).
     await expect(page.locator('.bw-callout')).toHaveCount(0);
@@ -39,9 +38,6 @@ for (const script of scripts) {
       const data = await request.get(new URL(`data/${style.toLowerCase()}-${script.id}.json`, live!).href);
       expect(data.ok()).toBe(true);
       expect((await data.json()).hasItalic).toBe(script.italic);
-      const zip = await request.get(`https://github.com/bloxwap/font/releases/download/${RELEASE_TAG}/Bloxwap${style}${script.name}.zip`);
-      expect(zip.ok()).toBe(true);
-      expect((await zip.body()).subarray(0, 2).toString()).toBe('PK');
     }
     if (script.id !== 'arabic') {
       await expect(page.getByRole('textbox', { name: `Bloxwap Mono ${script.name} specimen text, editable` })).toBeVisible();

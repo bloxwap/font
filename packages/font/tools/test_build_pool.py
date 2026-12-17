@@ -1,34 +1,28 @@
 """Bounded build scheduling regression tests (SIL OFL-1.1)."""
-import json
-import subprocess
-import sys
-import tempfile
+import itertools
+import threading
+import time
 import unittest
-from pathlib import Path
 
 from build_pool import Task, family_priority, run_pool
 
 
 class BuildPoolTests(unittest.TestCase):
     def test_process_limit_and_dependencies(self):
-        # Measure the dummy child processes themselves, independently of pool accounting.
-        child = """
-import json, os, sys, time
-def event(kind):
-    fd = os.open(sys.argv[1], os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
-    os.write(fd, (json.dumps([time.monotonic_ns(), sys.argv[2], kind]) + '\\n').encode())
-    os.close(fd)
-event('start')
-time.sleep(0.04)
-event('end')
-"""
+        # Measure active worker concurrency and dependency order independently of pool accounting.
         for jobs in (1, 2, 4):
-            with self.subTest(jobs=jobs), tempfile.TemporaryDirectory() as tmp:
-                events = Path(tmp) / "events.jsonl"
+            with self.subTest(jobs=jobs):
+                lock = threading.Lock()
+                seq = itertools.count()
+                events = []
 
                 def task(name, children=()):
                     def action():
-                        subprocess.run([sys.executable, "-c", child, str(events), name], check=True)
+                        with lock:
+                            events.append((next(seq), time.monotonic_ns(), name, "start"))
+                        time.sleep(0.002)
+                        with lock:
+                            events.append((next(seq), time.monotonic_ns(), name, "end"))
                         return children
                     return Task(name, 0, action)
 
@@ -39,14 +33,13 @@ event('end')
                     variable = task(f"{family}-variable", [instances])
                     roots.append(task(f"{family}-generate", [variable]))
                 reported = run_pool(roots, jobs)
-                rows = sorted(json.loads(line) for line in events.read_text().splitlines())
                 active = maximum = 0
                 times = {}
-                for time, name, kind in rows:
+                for _order, stamp, name, kind in sorted(events):
                     active += 1 if kind == "start" else -1
                     maximum = max(maximum, active)
                     self.assertLessEqual(active, jobs)
-                    times[name, kind] = time
+                    times[name, kind] = stamp
                 self.assertEqual(active, 0)
                 self.assertGreaterEqual(maximum, 1)
                 self.assertLessEqual(maximum, reported)

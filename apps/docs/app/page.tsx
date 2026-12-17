@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { HomeLayout } from 'fumadocs-ui/layouts/home';
-import { baseOptions } from '@/lib/layout.shared';
+import { HomeLayout } from '@/components/home-layout';
 import { getIndex, getMetas, getTotals, toGlyphFamily, toLanguageFamily, toTesterFamilies } from '@/lib/font-data';
 import { fmtBytes, fmtNum } from '@/lib/format';
 import { downloadUrl } from '@/lib/site';
@@ -35,8 +34,8 @@ export default function Home() {
     { label: 'Languages', value: totals.languages ? fmtNum(totals.languages) : '—' },
   ];
 
-  return <HomeLayout {...baseOptions()}>
-    <main className="home" id="main">
+  return <HomeLayout>
+    <main className="home" id="main-content" tabIndex={-1}>
       <Hero version={totals.version}
         zip={index.zip ? { href: downloadUrl(index.zip.path), size: fmtBytes(index.zip.bytes) } : null}
         code={<HeroCode />}
