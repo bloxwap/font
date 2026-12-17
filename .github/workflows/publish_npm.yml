@@ -111,6 +111,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/font-venv"
           "$RUNNER_TEMP/font-venv/bin/pip" install --quiet 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
           echo "$RUNNER_TEMP/font-venv/bin" >> "$GITHUB_PATH"
+          echo "FONT_PYTHON=$RUNNER_TEMP/font-venv/bin/python" >> "$GITHUB_ENV"
 
       - name: Build and test @bloxwap/font
         if: steps.exists.outputs.published != 'true'

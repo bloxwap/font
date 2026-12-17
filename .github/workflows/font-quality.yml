@@ -91,7 +91,10 @@ jobs:
           rc=0
           wait "$p_bun" || rc=1
           wait "$p_py" || rc=1
-          [ "$rc" -eq 0 ] && echo "$venv/bin" >> "$GITHUB_PATH"
+          if [ "$rc" -eq 0 ]; then
+            echo "$venv/bin" >> "$GITHUB_PATH"
+            echo "FONT_PYTHON=$venv/bin/python" >> "$GITHUB_ENV"
+          fi
           exit "$rc"
       # Do not save generated fonts with actions/cache: generate is ~1 min, but
       # GitHub cache save of this tree has taken 41–887s on these minis.
