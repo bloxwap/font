@@ -10,12 +10,12 @@ import { bwTracking } from './tracking';
 // Modeled on GitHub's repository cards, in dark mode (as on the sfx docs): black canvas, title, muted
 // description, the logo tile, a stats row, and the Bloxwap brand palette along the bottom. Set in
 // Bloxwap Sans itself, read from the static TTFs in the distribution (apps/docs/assets/og, copied there by the font build).
-// Canvas, text and the leading brand bar colours come from the HIG tokens (satori needs sRGB hex, not CSS variables);
-// the last three bar stops are Bloxwap marketing accents that have no HIG semantic role.
-const { background, text: ink, muted, action, onAction, info } = Object.fromEntries(
+// Canvas, text, and brand bar colors come from the HIG tokens (satori needs sRGB hex, not CSS variables);
+// only purple (#b300ff) is a Bloxwap marketing accent without a HIG semantic role.
+const { background, text: ink, muted, action, onAction, info, negative, warning } = Object.fromEntries(
   Object.entries(tokens.colors).map(([name, value]) => [name, value.srgb]),
 ) as Record<keyof typeof tokens.colors, string>;
-const bar: [color: string, share: number][] = [[action, 62], [info, 14], ['#b300ff', 10], ['#ff479c', 8], ['#fffb38', 6]];
+const bar: [color: string, share: number][] = [[action, 62], [info, 14], ['#b300ff', 10], [negative, 8], [warning, 6]];
 const ttf = (style: string) => readFile(join(process.cwd(), 'assets', 'og', `BloxwapSans-${style}.ttf`));
 const fonts = Promise.all([ttf('SemiBold'), ttf('Black')]);
 

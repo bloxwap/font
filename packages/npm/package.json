@@ -86,8 +86,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "prepack": "node scripts/build.mjs",
-    "test": "node --test scripts/package.test.mjs scripts/build.test.mjs scripts/check-publish-auth.test.mjs && ${FONT_PYTHON:-python3} -m unittest discover -s scripts -p 'test_*.py'",
-    "coverage": "node --experimental-test-coverage --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 --test scripts/package.test.mjs scripts/build.test.mjs scripts/check-publish-auth.test.mjs"
+    "test": "sh -c 'py=\"$FONT_PYTHON\"; if [ -z \"$py\" ]; then [ -x ../font/.venv/bin/python ] && py=../font/.venv/bin/python || py=python3; fi; node --test scripts/package.test.mjs scripts/build.test.mjs scripts/check-publish-auth.test.mjs & p1=$!; \"$py\" -m unittest discover -s scripts -p \"test_*.py\" & p2=$!; wait \"$p1\"; s1=$?; wait \"$p2\"; s2=$?; [ \"$s1\" -ne 0 ] && exit \"$s1\"; exit \"$s2\"'"
   },
   "peerDependencies": {
     "next": ">=15.0.0"

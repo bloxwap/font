@@ -94,7 +94,7 @@ class RobustTests(unittest.TestCase):
         from bwfont.pixel.build import register_all
         from bwfont.pixel.geom import pixel
 
-        load_glyph_modules()
+        load_glyph_modules({"core"})
         for family in ("sans", "mono"):
             for stem in (22, 84, 180):
                 for slant in (0, 9):

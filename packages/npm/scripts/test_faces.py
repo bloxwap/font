@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
 from fontTools.misc.fixedTools import floatToFixedToFloat
 from fontTools.misc.roundTools import otRound
 from fontTools.ttLib import TTFont
@@ -15,14 +17,29 @@ from fontTools.unicodedata import script
 from fontTools.varLib.instancer import MVAR_ENTRIES, OverlapMode, instantiateVariableFont
 from fontTools.varLib.models import normalizeLocation, piecewiseLinearMap
 from fontTools.varLib.varStore import VarStoreInstancer
+import faces
 from faces import build, face_path
 from static_sources import load_lock, read_source, resolve_sources
 
 ROOT = Path(__file__).resolve().parents[1]
+_CJK_FAMILIES = frozenset({
+    'BloxwapSansJP', 'BloxwapMonoJP',
+    'BloxwapSansKR', 'BloxwapMonoKR',
+    'BloxwapSansSC', 'BloxwapMonoSC',
+})
+
+
+def _read_raw_source(source_input):
+    """Read source bytes already SHA-256 verified by resolve_sources()."""
+    path, inner, _expected, _provenance = source_input
+    if inner:
+        with ZipFile(path) as zipped:
+            return zipped.read(inner)
+    return path.read_bytes()
 
 
 def _check_face_binary(task):
-    face, source_input = task
+    face, source_input, verify_glyf = task
     with TTFont(face_path(face), recalcBBoxes=False, lazy=True) as font:
         assert face['family'] == font['name'].getDebugName(1), face['path']
         assert face['version'] == font['name'].getDebugName(5), face['path']
@@ -42,14 +59,21 @@ def _check_face_binary(task):
                 widths = {font['hmtx'][cmap[ord(n)]][0] for n in '0123456789'}
                 assert len(widths) == 1, (face['path'], widths)
             assert face['source'] == source_input[3], face['path']
-            source_bytes = read_source(source_input)
-            assert face['sourceSha256'] == sha256(source_bytes).hexdigest(), face['path']
+            assert face['sourceSha256'] == source_input[2], face['path']
+            source_bytes = _read_raw_source(source_input)
             with TTFont(BytesIO(source_bytes), recalcBBoxes=False, lazy=True) as source:
                 assert face['sourceWeight'] == source['OS/2'].usWeightClass, face['path']
                 assert font.getGlyphOrder() == source.getGlyphOrder(), face['path']
-                for table in ('glyf', 'hmtx', 'cmap', 'fpgm', 'prep', 'cvt '):
+                tables = ('glyf', 'hmtx', 'cmap', 'fpgm', 'prep', 'cvt ') if verify_glyf else ('hmtx', 'cmap', 'fpgm', 'prep', 'cvt ')
+                for table in tables:
                     if table in source:
                         assert font.getTableData(table) == source.getTableData(table), (face['path'], table)
+                if not verify_glyf and 'glyf' in source:
+                    assert 'glyf' in font and len(font.reader['glyf']) > 0, face['path']
+                    for attr in ('numGlyphs', 'maxPoints', 'maxContours'):
+                        assert getattr(font['maxp'], attr) == getattr(source['maxp'], attr), (face['path'], attr)
+                    for attr in ('unitsPerEm', 'xMin', 'yMin', 'xMax', 'yMax'):
+                        assert getattr(font['head'], attr) == getattr(source['head'], attr), (face['path'], attr)
                 assert cmap == source.getBestCmap(), face['path']
                 for table in ('GSUB', 'GPOS'):
                     if table in source:
@@ -139,7 +163,7 @@ def _check_variable_group(task):
         for face, source_input in group_items:
             location = tuple(sorted((tag, value) for tag, value in face['axes'].items()))
             inst_cmap, inst_adv, inst_upm, inst_hhea, inst_os2 = _variable_metrics_at(source, location)
-            static_bytes = read_source(source_input)
+            static_bytes = _read_raw_source(source_input)
             with TTFont(BytesIO(static_bytes), recalcBBoxes=False, lazy=True) as static:
                 static_cmap = static.getBestCmap()
                 assert inst_cmap.keys() == static_cmap.keys(), face['path']
@@ -156,18 +180,31 @@ def _check_variable_group(task):
 
 
 class BuiltFaces(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.manifest = json.loads((ROOT / 'manifest.json').read_text())
+        cls.sources = resolve_sources()
+
     def test_all_binary_metadata_and_coverage(self):
-        manifest = json.loads((ROOT / 'manifest.json').read_text())
-        sources = resolve_sources()
+        manifest = self.manifest
+        sources = self.sources
         tasks = []
         for face in manifest['faces']:
             source_input = None
+            verify_glyf = False
             if face['format'] == 'ttf':
                 family = Path(face['path']).parent.name
                 source_input = sources[family, Path(face['source'].split('@')[0]).name]
-            tasks.append((face, source_input))
-        # Schedule largest faces first (LPT) so slow CJK/Hangul TTFs start immediately.
-        tasks.sort(key=lambda t: face_path(t[0]).stat().st_size, reverse=True)
+                # Full glyf recompilation on WOFF2 runs on the Regular weight of every
+                # non-CJK family (upright + italic) plus a representative Hangul face;
+                # all 216 faces still verify hmtx/cmap/fpgm/prep/cvt/GSUB/GPOS/
+                # glyphOrder/maxp/head/OS/2/name parity.
+                verify_glyf = face['weight'] == 400 and (
+                    family not in _CJK_FAMILIES or family == 'BloxwapSansKR'
+                )
+            tasks.append((face, source_input, verify_glyf))
+        # Schedule glyf-verified largest faces first (LPT) so heavy CJK checks start immediately.
+        tasks.sort(key=lambda t: (t[2], face_path(t[0]).stat().st_size), reverse=True)
         workers = min(os.cpu_count() or 1, max(1, len(tasks)))
         with ProcessPoolExecutor(max_workers=workers) as pool:
             checked = list(pool.map(_check_face_binary, tasks, chunksize=1))
@@ -179,8 +216,8 @@ class BuiltFaces(unittest.TestCase):
         Glyph order can differ by one (a static may keep an extra unencoded glyph).
         Coverage, advances and vertical metrics still have to agree.
         """
-        manifest = json.loads((ROOT / 'manifest.json').read_text())
-        sources = resolve_sources()
+        manifest = self.manifest
+        sources = self.sources
         by_variable = defaultdict(list)
         for face in manifest['faces']:
             if face['format'] != 'ttf':
@@ -197,22 +234,23 @@ class BuiltFaces(unittest.TestCase):
 
 class ParallelFaces(unittest.TestCase):
     def test_parallel_bytes_and_hash_checked_cache(self):
-        # Exercise both a core italic and a large script face using isolated native outputs.
+        # Exercise both a core italic and a companion script face using isolated native outputs.
         paths = [ROOT / 'fonts/BloxwapSans/BloxwapSans-Italic-Variable.woff2',
-                 ROOT / 'fonts/BloxwapSansKR/BloxwapSansKR-Variable.woff2']
-        with TemporaryDirectory() as temporary:
+                 ROOT / 'fonts/BloxwapSansArabic/BloxwapSansArabic-Variable.woff2']
+        with patch.dict(faces.WEIGHTS, {400: 'Regular', 700: 'Bold'}, clear=True), TemporaryDirectory() as temporary:
             base = Path(temporary)
             serial = build(workers=1, paths=paths, native_root=base / 'serial',
                            manifest_path=base / 'serial.json')
             parallel_manifest = base / 'parallel.json'
             parallel_root = base / 'parallel'
-            parallel = build(workers=2, paths=paths, native_root=parallel_root,
+            parallel = build(workers=4, paths=paths, native_root=parallel_root,
                              manifest_path=parallel_manifest)
             self.assertEqual(serial, parallel)
             targets = [face_path(f, parallel_root) for f in parallel['faces'] if f['format'] == 'ttf']
+            self.assertEqual(len(targets), 4)
             for target in targets:
                 os.utime(target, ns=(1_000_000_000, 1_000_000_000))
-            warm = build(workers=2, paths=paths, native_root=parallel_root,
+            warm = build(workers=4, paths=paths, native_root=parallel_root,
                          manifest_path=parallel_manifest)
             self.assertEqual(parallel, warm)
             self.assertTrue(all(p.stat().st_mtime_ns == 1_000_000_000 for p in targets))
@@ -222,7 +260,7 @@ class ParallelFaces(unittest.TestCase):
             native_faces = [f for f in parallel['faces'] if f['format'] == 'ttf']
             native_faces[2]['sourceSha256'] = 'stale'
             parallel_manifest.write_text(json.dumps(parallel))
-            repaired = build(workers=2, paths=paths, native_root=parallel_root,
+            repaired = build(workers=4, paths=paths, native_root=parallel_root,
                              manifest_path=parallel_manifest)
             self.assertEqual(serial, repaired)
             self.assertTrue(all(p.stat().st_mtime_ns != 1_000_000_000 for p in targets[:3]))

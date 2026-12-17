@@ -1,2 +1,0 @@
-@bloxwap/font: 52 @font-face rules, 17 families
-Manifest: 240 faces, 276286760 bytes

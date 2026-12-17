@@ -1,4 +1,5 @@
 """Mono composites stay on the 600-unit cell (SIL OFL-1.1)."""
+from concurrent.futures import ProcessPoolExecutor
 import unittest
 
 from bwfont import build as B
@@ -6,15 +7,20 @@ from bwfont.families import FAMILIES
 from bwfont.geometry import Plan
 
 
+def _build_mono_master(stem_label):
+    stem, label = stem_label
+    B.load_glyph_modules({"core"})
+    params, outs = B.make_master(FAMILIES["mono"], stem, 0, Plan(), None)
+    B.add_composites(params, outs, "mono")
+    return label, outs
+
+
 class MonoCellTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        B.load_glyph_modules()
-        cls.outs = {}
-        for stem, label in ((22, "Thin"), (84, "Regular"), (180, "Black")):
-            params, outs = B.make_master(FAMILIES["mono"], stem, 0, Plan(), None)
-            B.add_composites(params, outs, "mono")
-            cls.outs[label] = outs
+        masters = ((22, "Thin"), (84, "Regular"), (180, "Black"))
+        with ProcessPoolExecutor(max_workers=len(masters)) as pool:
+            cls.outs = dict(pool.map(_build_mono_master, masters))
 
     def test_encoded_advances_are_cell_multiples(self):
         bad = []

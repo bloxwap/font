@@ -27,14 +27,11 @@
     "docs:check": "cd apps/docs && bun run check",
     "docs:data": "cd apps/docs && bun run data",
     "docs:smoke": "cd apps/docs && bun run smoke",
-    "docs:accessibility": "cd apps/docs && bun run test:accessibility",
-    "npm:pack": "cd packages/npm && npm pack --dry-run",
     "lint": "cd apps/docs && bun run lint",
     "typecheck": "bun run docs:check",
-    "typecheck:tsc": "cd apps/docs && bun run typecheck:tsc && cd ../next-fixture && bun run typecheck:tsc",
     "test": "cd packages/npm && bun run test",
-    "coverage": "cd packages/npm && npm run coverage",
+    "check": "bun run build && sh -c 'bun run lint & p1=$!; bun run typecheck & p2=$!; bun run test & p3=$!; wait \"$p1\"; s1=$?; wait \"$p2\"; s2=$?; wait \"$p3\"; s3=$?; [ \"$s1\" -ne 0 ] && exit \"$s1\"; [ \"$s2\" -ne 0 ] && exit \"$s2\"; exit \"$s3\"'",
     "bench": "sh -c 'py=\"${FONT_PYTHON:-packages/font/.venv/bin/python}\"; [ -x \"$py\" ] || py=python3; exec \"$py\" bench/bench.py quick \"$@\"' --",
-    "build": "cd packages/npm && bun run build && cd ../../apps/docs && bun run build"
+    "build": "bun run --cwd packages/npm build"
   }
 }

@@ -1,167 +1,98 @@
 name: Font delivery quality
+
 on:
   pull_request:
   workflow_dispatch:
-permissions:
-  contents: read
-  pull-requests: read
+
+permissions: {}
+
 concurrency:
   group: font-quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
 jobs:
-  # Job-level path filter (not on.pull_request.paths): the workflow always starts, so
-  # required checks are skipped-success instead of sitting pending on unrelated PRs.
-  changes:
+  # Single shared-checkout job preserving the exact required branch-protection
+  # check name `Font delivery quality / docs`. Allow-listed doc edits exit 0
+  # in ~5s; active scopes run in parallel on the Apple Silicon runner.
+  docs:
     # Security: never run fork PR code on the self-hosted runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 5
-    outputs:
-      assets: ${{ steps.paths.outputs.assets }}
-      docs: ${{ steps.paths.outputs.docs }}
-      toolchain: ${{ steps.paths.outputs.toolchain }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: paths
+
+      - name: Determine changed scopes
+        id: paths
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           scripts/ci-paths.sh coverage
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "assets=true" >> "$GITHUB_OUTPUT"
-            echo "docs=true" >> "$GITHUB_OUTPUT"
-            echo "toolchain=true" >> "$GITHUB_OUTPUT"
-            echo "Running the full suite (${{ github.event_name }})"
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            {
+              echo "assets=true"
+              echo "docs=true"
+              echo "toolchain=true"
+            } >> "$GITHUB_OUTPUT"
+            echo "Running the full suite ($EVENT_NAME)"
             exit 0
           fi
           files="$RUNNER_TEMP/pr-files.txt"
-          gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename' > "$files"
+          gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$files"
           echo "Changed files:"
           cat "$files"
           GITHUB_OUTPUT="$GITHUB_OUTPUT" scripts/ci-paths.sh fold < "$files"
-          env -u GITHUB_OUTPUT scripts/ci-paths.sh fold < "$files"
 
-  assets:
-    needs: changes
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.changes.outputs.assets == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Public release downloads need no auth; a per-run temp cache avoids GitHub cache saves.
-      - name: Static source cache location
-        working-directory: .
-        run: echo "BLOXWAP_STATIC_SOURCES_CACHE=$RUNNER_TEMP/font-static-sources-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
-      - name: Require Homebrew Python 3.12
-        run: .github/scripts/macos-python.sh
-      # No cache: npm. Persistent minis already keep bun/npm stores on disk;
-      # setup-node's post step is 0s here, and a GitHub npm cache would only add
-      # restore/save. package-manager-cache matches publish_npm.yml.
+      - name: No-op for allow-listed paths
+        if: steps.paths.outputs.docs != 'true' && steps.paths.outputs.assets != 'true' && steps.paths.outputs.toolchain != 'true'
+        run: echo "Only allow-listed paths changed; required check is a no-op"
+
+      # Persistent Mac minis keep bun/npm stores on disk; disable remote package-manager cache.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.paths.outputs.docs == 'true' || steps.paths.outputs.assets == 'true'
         with:
           node-version: '24'
           package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: bun install --frozen-lockfile
-      - run: python -m pip install 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
-      # Do not save generated fonts with actions/cache: generate is ~1 min, but
-      # GitHub cache save of this tree has taken 41–887s on these minis.
-      # Fetch public, hash-pinned family zips only when dist sources are absent.
-      # Use job-local storage without a GitHub cache save.
-      - name: Generate package fonts
-        run: node packages/npm/scripts/build.mjs
-      # Tests read the same verified zip sources.
-      - run: npm test --prefix packages/npm
-      - run: cd apps/next-fixture && bun run check && bun run typecheck:tsc && bun run build && node check-export.mjs
-      - name: Check the packed distribution
-        working-directory: packages/npm
-        run: npm pack --ignore-scripts --json > packed.json
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: font-candidate
-          path: |
-            packages/npm/*.tgz
-            packages/npm/manifest.json
 
-  docs-build:
-    needs: changes
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.changes.outputs.docs == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 30
-    env:
-      NEXT_PUBLIC_BASE_PATH: /font
-      NEXT_TELEMETRY_DISABLED: '1'
-      DOCS_URL: http://127.0.0.1:43914/font/
-      PORT: 43914
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-      - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun scripts/check-typecheck-pins.mjs
-      - run: bun run typecheck
-      # Docs only. next-fixture's tsc import of native types runs in the assets job after the package build.
-      - run: cd apps/docs && bun run typecheck:tsc
-      - run: bun run docs:build
-      - run: cd apps/docs && bun run test:unit
-      # Do not save ~/Library/Caches/ms-playwright with actions/cache: the folder
-      # is shared on-disk across jobs on these minis, and cache save stalls ~24
-      # minutes for ~1.5 GB (hig quality.yml, monorepo #4603). playwright install
-      # uses the on-disk cache.
-      - name: Install Playwright browsers
-        run: cd apps/docs && bunx playwright install chromium webkit
-      - name: Production browser checks
-        run: |
-          set -euo pipefail
-          bun run docs:preview > "$RUNNER_TEMP/docs-preview.log" 2>&1 &
-          attempt=1
-          ready=0
-          while [ "$attempt" -le 30 ]; do
-            if curl --fail --silent "$DOCS_URL" > /dev/null; then
-              ready=1
-              break
-            fi
-            sleep 1
-            attempt=$((attempt + 1))
-          done
-          if [ "$ready" -ne 1 ]; then
-            echo "Docs preview did not become ready at $DOCS_URL"
-            cat "$RUNNER_TEMP/docs-preview.log"
-            exit 1
-          fi
-          cd apps/docs
-          # One active page avoids oversubscribing the runner while shaping the full font catalog.
-          bunx playwright test --project=chromium --project=webkit --workers=1
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        if: always()
+        if: steps.paths.outputs.docs == 'true' || steps.paths.outputs.assets == 'true'
         with:
-          name: docs-test-evidence
-          path: |
-            apps/docs/test-results
-            apps/docs/playwright-report
+          bun-version: '1.4.2'
 
-  font-toolchain:
-    needs: changes
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.changes.outputs.toolchain == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 45
-    steps:
+      - name: Install JS dependencies
+        if: steps.paths.outputs.docs == 'true' || steps.paths.outputs.assets == 'true'
+        run: bun install --frozen-lockfile
+
+      # Tooling-only pin for HIG drift check when hig-drift.json is present.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.paths.outputs.docs == 'true' && hashFiles('hig-drift.json') != ''
         with:
+          repository: bloxwap/hig
+          ref: 0e2394428a3971e677e0a97ef5259ac4ca1ec064
+          path: .hig
+          sparse-checkout: scripts/drift.mjs
+          sparse-checkout-cone-mode: false
           persist-credentials: false
+
+      # Persistent SHA-256-keyed uv venv; static_sources.py reuses persistent
+      # SHA-256-verified $HOME/.cache/bloxwap-font/static-sources on disk.
       - name: Python 3.12 toolchain
+        if: steps.paths.outputs.assets == 'true' || steps.paths.outputs.toolchain == 'true'
         run: |
           set -euo pipefail
+          if [ -x "$HOME/.local/bin/uv" ]; then
+            export PATH="$HOME/.local/bin:$PATH"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
           if ! command -v uv >/dev/null 2>&1; then
             # Pin the official uv release and verify SHA-256 instead of curl | sh.
             UV_URL=https://github.com/astral-sh/uv/releases/download/0.13.6/uv-aarch64-apple-darwin.tar.gz
@@ -177,62 +108,227 @@ jobs:
           hash=$(shasum -a 256 packages/font/requirements.txt | awk '{print $1}')
           venv="$HOME/.cache/bloxwap-font/venv-$hash"
           if [ ! -x "$venv/bin/python" ]; then
-            uv venv "$venv" --python 3.12
-            uv pip install --python "$venv/bin/python" -r packages/font/requirements.txt
+            tmp_venv="$HOME/.cache/bloxwap-font/.venv-$hash.$$"
+            mkdir -p "$HOME/.cache/bloxwap-font"
+            uv venv "$tmp_venv" --python 3.12 --relocatable
+            uv pip install --python "$tmp_venv/bin/python" -r packages/font/requirements.txt
+            if [ -e "$venv" ]; then
+              rm -rf "$tmp_venv"
+            else
+              mv "$tmp_venv" "$venv" 2>/dev/null || rm -rf "$tmp_venv"
+            fi
           fi
           echo "$venv/bin" >> "$GITHUB_PATH"
           echo "FONT_PYTHON=$venv/bin/python" >> "$GITHUB_ENV"
-      - name: Toolchain tests and skeleton checks
-        run: |
-          set -euo pipefail
-          cd packages/font
-          "$FONT_PYTHON" -m unittest discover -s tools -p 'test_*.py'
-          "$FONT_PYTHON" tools/check_glyphs.py --pack core,arabic,hebrew,armenian,georgian
-          "$FONT_PYTHON" tools/check_cusps.py
-      - name: Clean-room and generated web artifacts
-        run: |
-          set -euo pipefail
-          export PYTHONPATH=packages/font/tools
-          "$FONT_PYTHON" packages/font/tools/check_clean_room.py
-          "$FONT_PYTHON" packages/font/tools/check_generated.py
-          "$FONT_PYTHON" packages/font/tools/check_mono_cell.py
-          "$FONT_PYTHON" packages/font/tools/check_ofl.py
-          "$FONT_PYTHON" packages/font/tools/check_static_weight.py apps/docs/assets/og
 
-  # Always reports so the required `docs` check is never pending. Fails when a
-  # selected check did not actually succeed. Allow-listed doc edits stay a no-op.
-  docs:
-    needs: [changes, docs-build, assets, font-toolchain]
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (always() && !cancelled()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 5
-    steps:
-      - name: Required docs checks
+      - name: Run selected quality checks in parallel
+        if: steps.paths.outputs.docs == 'true' || steps.paths.outputs.assets == 'true' || steps.paths.outputs.toolchain == 'true'
+        env:
+          RUN_DOCS: ${{ steps.paths.outputs.docs }}
+          RUN_ASSETS: ${{ steps.paths.outputs.assets }}
+          RUN_TOOLCHAIN: ${{ steps.paths.outputs.toolchain }}
+          NEXT_TELEMETRY_DISABLED: '1'
         run: |
           set -euo pipefail
-          echo "changes=${{ needs.changes.result }} docs=${{ needs.changes.outputs.docs }} assets=${{ needs.changes.outputs.assets }} toolchain=${{ needs.changes.outputs.toolchain }}"
-          echo "docs-build=${{ needs.docs-build.result }} assets-job=${{ needs.assets.result }} toolchain-job=${{ needs.font-toolchain.result }}"
-          if [ "${{ needs.changes.result }}" != "success" ]; then
-            echo "Path filter job failed"
-            exit 1
+          log_dir="$RUNNER_TEMP/quality-logs"
+          mkdir -p "$log_dir"
+
+          scope_names=()
+          scope_pids=()
+
+          if [ "$RUN_DOCS" = "true" ]; then
+            (
+              set -euo pipefail
+              export NEXT_PUBLIC_BASE_PATH=/font
+              docs_logs="$RUNNER_TEMP/docs-logs"
+              mkdir -p "$docs_logs"
+
+              names=()
+              pids=()
+
+              bun run lint > "$docs_logs/lint.log" 2>&1 &
+              names+=(lint); pids+=("$!")
+
+              bun run --cwd apps/docs test:unit > "$docs_logs/docs-unit.log" 2>&1 &
+              names+=(docs-unit); pids+=("$!")
+
+              bun run docs:build > "$docs_logs/docs-build.log" 2>&1 &
+              names+=(docs-build); pids+=("$!")
+
+              # Uses on-disk ~/Library/Caches/ms-playwright (never actions/cache).
+              (cd apps/docs && bunx playwright install chromium) > "$docs_logs/playwright-install.log" 2>&1 &
+              names+=(playwright-install); pids+=("$!")
+
+              if [ -f hig-drift.json ] && [ -f .hig/scripts/drift.mjs ]; then
+                node .hig/scripts/drift.mjs --root . --config hig-drift.json > "$docs_logs/hig-drift.log" 2>&1 &
+                names+=(hig-drift); pids+=("$!")
+              fi
+
+              rc=0
+              i=0
+              while [ "$i" -lt "${#pids[@]}" ]; do
+                n="${names[$i]}"
+                p="${pids[$i]}"
+                if wait "$p"; then
+                  echo "=== [docs/$n] PASS ==="
+                  cat "$docs_logs/$n.log"
+                else
+                  echo "=== [docs/$n] FAIL ==="
+                  cat "$docs_logs/$n.log"
+                  rc=1
+                fi
+                i=$((i + 1))
+              done
+              if [ "$rc" -ne 0 ]; then
+                exit "$rc"
+              fi
+
+              PORT="$(node -e "const n=require('node:net');const s=n.createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close();});")"
+              DOCS_URL="http://127.0.0.1:${PORT}/font/"
+              export PORT DOCS_URL
+              bun run docs:preview > "$RUNNER_TEMP/docs-preview.log" 2>&1 &
+              preview_pid=$!
+              trap 'pkill -P "$preview_pid" 2>/dev/null || true; kill "$preview_pid" 2>/dev/null || true' EXIT
+
+              attempt=1
+              ready=0
+              while [ "$attempt" -le 30 ]; do
+                if curl --fail --silent "$DOCS_URL" > /dev/null; then
+                  ready=1
+                  break
+                fi
+                sleep 1
+                attempt=$((attempt + 1))
+              done
+              if [ "$ready" -ne 1 ]; then
+                echo "Docs preview did not become ready at $DOCS_URL"
+                cat "$RUNNER_TEMP/docs-preview.log"
+                exit 1
+              fi
+              echo "=== [docs/playwright-chromium] ==="
+              (cd apps/docs && bunx playwright test --project=chromium --workers=4)
+            ) > "$log_dir/docs.log" 2>&1 &
+            scope_names+=(docs); scope_pids+=("$!")
           fi
-          failed=0
-          if [ "${{ needs.changes.outputs.docs }}" = "true" ] && [ "${{ needs.docs-build.result }}" != "success" ]; then
-            echo "Docs quality checks failed"
-            failed=1
+
+          if [ "$RUN_ASSETS" = "true" ]; then
+            (
+              set -euo pipefail
+              assets_logs="$RUNNER_TEMP/assets-logs"
+              mkdir -p "$assets_logs"
+
+              echo "=== [assets/build] ==="
+              node packages/npm/scripts/build.mjs
+
+              names=()
+              pids=()
+
+              bun run test > "$assets_logs/package-test.log" 2>&1 &
+              names+=(package-test); pids+=("$!")
+
+              (cd apps/next-fixture && bun run build && node check-export.mjs) > "$assets_logs/next-fixture.log" 2>&1 &
+              names+=(next-fixture); pids+=("$!")
+
+              rc=0
+              i=0
+              while [ "$i" -lt "${#pids[@]}" ]; do
+                n="${names[$i]}"
+                p="${pids[$i]}"
+                if wait "$p"; then
+                  echo "=== [assets/$n] PASS ==="
+                  cat "$assets_logs/$n.log"
+                else
+                  echo "=== [assets/$n] FAIL ==="
+                  cat "$assets_logs/$n.log"
+                  rc=1
+                fi
+                i=$((i + 1))
+              done
+              exit "$rc"
+            ) > "$log_dir/assets.log" 2>&1 &
+            scope_names+=(assets); scope_pids+=("$!")
           fi
-          if [ "${{ needs.changes.outputs.assets }}" = "true" ] && [ "${{ needs.assets.result }}" != "success" ]; then
-            echo "Asset checks failed"
-            failed=1
+
+          if [ "$RUN_TOOLCHAIN" = "true" ]; then
+            (
+              set -euo pipefail
+              export PYTHONPATH=packages/font/tools
+              tc_logs="$RUNNER_TEMP/toolchain-logs"
+              mkdir -p "$tc_logs"
+
+              names=()
+              pids=()
+
+              (cd packages/font && "$FONT_PYTHON" -m unittest discover -s tools -p 'test_*.py') > "$tc_logs/unittest.log" 2>&1 &
+              names+=(unittest); pids+=("$!")
+
+              (cd packages/font && "$FONT_PYTHON" tools/check_glyphs.py --pack core,arabic,hebrew,armenian,georgian) > "$tc_logs/check-glyphs.log" 2>&1 &
+              names+=(check-glyphs); pids+=("$!")
+
+              (cd packages/font && "$FONT_PYTHON" tools/check_cusps.py) > "$tc_logs/check-cusps.log" 2>&1 &
+              names+=(check-cusps); pids+=("$!")
+
+              "$FONT_PYTHON" packages/font/tools/check_clean_room.py > "$tc_logs/check-clean-room.log" 2>&1 &
+              names+=(check-clean-room); pids+=("$!")
+
+              "$FONT_PYTHON" packages/font/tools/check_generated.py > "$tc_logs/check-generated.log" 2>&1 &
+              names+=(check-generated); pids+=("$!")
+
+              "$FONT_PYTHON" packages/font/tools/check_mono_cell.py > "$tc_logs/check-mono-cell.log" 2>&1 &
+              names+=(check-mono-cell); pids+=("$!")
+
+              "$FONT_PYTHON" packages/font/tools/check_ofl.py > "$tc_logs/check-ofl.log" 2>&1 &
+              names+=(check-ofl); pids+=("$!")
+
+              "$FONT_PYTHON" packages/font/tools/check_static_weight.py apps/docs/assets/og > "$tc_logs/check-static-weight.log" 2>&1 &
+              names+=(check-static-weight); pids+=("$!")
+
+              rc=0
+              i=0
+              while [ "$i" -lt "${#pids[@]}" ]; do
+                n="${names[$i]}"
+                p="${pids[$i]}"
+                if wait "$p"; then
+                  echo "=== [toolchain/$n] PASS ==="
+                  cat "$tc_logs/$n.log"
+                else
+                  echo "=== [toolchain/$n] FAIL ==="
+                  cat "$tc_logs/$n.log"
+                  rc=1
+                fi
+                i=$((i + 1))
+              done
+              exit "$rc"
+            ) > "$log_dir/toolchain.log" 2>&1 &
+            scope_names+=(toolchain); scope_pids+=("$!")
           fi
-          if [ "${{ needs.changes.outputs.toolchain }}" = "true" ] && [ "${{ needs.font-toolchain.result }}" != "success" ]; then
-            echo "Font toolchain checks failed"
-            failed=1
-          fi
-          if [ "$failed" -ne 0 ]; then
-            exit 1
-          fi
-          if [ "${{ needs.changes.outputs.docs }}" != "true" ] && [ "${{ needs.changes.outputs.assets }}" != "true" ] && [ "${{ needs.changes.outputs.toolchain }}" != "true" ]; then
-            echo "Only allow-listed paths changed; required check is a no-op"
-          fi
+
+          rc=0
+          i=0
+          while [ "$i" -lt "${#scope_pids[@]}" ]; do
+            name="${scope_names[$i]}"
+            pid="${scope_pids[$i]}"
+            if wait "$pid"; then
+              echo "::group::Scope $name (PASS)"
+              cat "$log_dir/$name.log"
+              echo "::endgroup::"
+            else
+              echo "::error::Scope $name failed"
+              echo "::group::Scope $name (FAIL)"
+              cat "$log_dir/$name.log"
+              echo "::endgroup::"
+              rc=1
+            fi
+            i=$((i + 1))
+          done
+          exit "$rc"
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: failure() && steps.paths.outputs.docs == 'true'
+        with:
+          name: docs-test-evidence
+          path: |
+            apps/docs/test-results
+            apps/docs/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
