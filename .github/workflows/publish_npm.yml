@@ -2,17 +2,13 @@ name: Publish to npm
 
 # Publishes the single @bloxwap/font package, including web and native assets,
 # when a GitHub release is published, or on demand.
-#
-# npm requires a GitHub-hosted runner for trusted publishing and provenance.
-# Only this publish job is exempt from the Mac-mini runner policy, and building
-# clean-room on ubuntu-24.04 avoids uploading the 120 MB tarball over the Mac
-# mini uplink.
 on:
   release:
     types: [published]
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: publish-npm
@@ -20,8 +16,8 @@ concurrency:
 
 jobs:
   security:
-    # Scan and lightweight preparation run concurrently on self-hosted runners.
-    uses: bloxwap/.github/.github/workflows/security-scan.yml@94a219e1d1b9c1767ccdc8b76edfc204273cb0f7 # v1.1.2
+    # Scan and package preparation run concurrently.
+    uses: bloxwap/.github/.github/workflows/security-scan.yml@c5218cfdc6193c34372bf94d48c9a89c0e75c9c9 # v1.2.0
     permissions:
       contents: read
     with:
@@ -32,13 +28,16 @@ jobs:
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_SECURITY_WEBHOOK_URL }}
 
   prepare:
-    runs-on: [self-hosted, macOS, ARM64]
-    timeout-minutes: 10
-    permissions:
-      contents: read
+    # Free GitHub-hosted ubuntu-24.04 gives 1 Gbps static-source download and 2s tarball
+    # upload (replacing ~57s Mac mini upload) with clean-room build hygiene.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.value }}
       published: ${{ steps.exists.outputs.published }}
+    defaults:
+      run:
+        working-directory: packages/npm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,10 +45,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
       - name: Determine version
         id: version
-        run: echo "value=$(node -p "require('./packages/npm/package.json').version")" >> "$GITHUB_OUTPUT"
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
       # The release tag and a manual dispatch must name the package version.
       # Tag and event come from the environment so the shell does not expand untrusted context.
@@ -77,7 +77,7 @@ jobs:
         run: |
           node --input-type=module <<'JS'
           import { appendFile, readFile } from 'node:fs/promises';
-          const { name, version } = JSON.parse(await readFile('packages/npm/package.json', 'utf8'));
+          const { name, version } = JSON.parse(await readFile('package.json', 'utf8'));
           // npm view may reuse metadata cached before this version was visible.
           const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}/${version}`, {
             headers: { 'Cache-Control': 'no-cache' },
@@ -86,20 +86,58 @@ jobs:
           if (response.ok) {
             console.log(`::notice::${name}@${version} is already published`);
             await appendFile(process.env.GITHUB_OUTPUT, 'published=true\n');
-          } else if (response.status === 404) {
-            await appendFile(process.env.GITHUB_OUTPUT, 'published=false\n');
-          } else {
+          } else if (response.status !== 404) {
             throw new Error(`Registry returned HTTP ${response.status}`);
           }
           JS
 
-      - name: Fast release unit checks
+      - name: Stage release metadata
+        id: release
+        run: |
+          release_dir=$(mktemp -d "$RUNNER_TEMP/npm-release.XXXXXX")
+          echo "path=$release_dir" >> "$GITHUB_OUTPUT"
+          mkdir -p "$release_dir/scripts"
+          cp package.json "$release_dir/"
+          cp scripts/check-publish-auth.mjs "$release_dir/scripts/"
+
+      - name: Static source cache location
         if: steps.exists.outputs.published != 'true'
-        run: node --test packages/npm/scripts/build.test.mjs packages/npm/scripts/check-publish-auth.test.mjs
+        run: echo "BLOXWAP_STATIC_SOURCES_CACHE=$RUNNER_TEMP/font-static-sources-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      - name: Install Python font tooling
+        if: steps.exists.outputs.published != 'true'
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/font-venv"
+          "$RUNNER_TEMP/font-venv/bin/pip" install --quiet 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
+          echo "$RUNNER_TEMP/font-venv/bin" >> "$GITHUB_PATH"
+          echo "FONT_PYTHON=$RUNNER_TEMP/font-venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Build and test @bloxwap/font
+        if: steps.exists.outputs.published != 'true'
+        run: |
+          node scripts/build.mjs
+          npm test
+
+      # Pack once; the publish job uploads these exact tested bytes.
+      - name: Pack @bloxwap/font
+        if: steps.exists.outputs.published != 'true'
+        env:
+          RELEASE_DIR: ${{ steps.release.outputs.path }}
+        run: |
+          npm pack --ignore-scripts --pack-destination "$RELEASE_DIR"
+          mv "$RELEASE_DIR"/bloxwap-font-*.tgz "$RELEASE_DIR/package.tgz"
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: npm-release
+          path: ${{ steps.release.outputs.path }}/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   publish:
     needs: [security, prepare]
-    if: needs.prepare.outputs.published != 'true'
     runs-on: ubuntu-24.04
     environment: npm-release
     timeout-minutes: 10
@@ -107,48 +145,34 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          persist-credentials: false
+          name: npm-release
+          path: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-
-      - name: Set up isolated Python 3.12 font tooling
+      - name: Verify bundled npm supports OIDC trusted publishing
+        working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
-          py=$(command -v python3.12 || command -v python3)
-          "$py" --version
-          "$py" -m venv "$RUNNER_TEMP/font-venv"
-          "$RUNNER_TEMP/font-venv/bin/python" -m pip install --disable-pip-version-check --no-input \
-            'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
-          echo "$RUNNER_TEMP/font-venv/bin" >> "$GITHUB_PATH"
-          echo "FONT_PYTHON=$RUNNER_TEMP/font-venv/bin/python" >> "$GITHUB_ENV"
+          npm_version=$(npm --version)
+          echo "Using bundled npm $npm_version"
+          node --input-type=module -e '
+            const [maj, min, pat] = process.argv[1].split(".").map(Number);
+            if (maj < 11 || (maj === 11 && (min < 5 || (min === 5 && pat < 1)))) {
+              throw new Error("npm >= 11.5.1 is required for OIDC trusted publishing (got " + process.argv[1] + ")");
+            }
+          ' "$npm_version"
 
-      - name: Build @bloxwap/font
-        run: node packages/npm/scripts/build.mjs
-
-      - name: Pack @bloxwap/font
-        working-directory: packages/npm
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/npm-release"
-          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/npm-release"
-
+      # Check authentication even if this version is already published.
       - name: Verify npm publish authentication
-        run: node packages/npm/scripts/check-publish-auth.mjs
+        working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+        run: node scripts/check-publish-auth.mjs
 
-      # Node 24 bundles npm >= 11.5.1 required for OIDC trusted publishing.
       - name: Publish @bloxwap/font@${{ needs.prepare.outputs.version }}
-        run: |
-          set -euo pipefail
-          npm --version
-          shopt -s nullglob
-          tarballs=("$RUNNER_TEMP"/npm-release/bloxwap-font-*.tgz)
-          if [ "${#tarballs[@]}" -ne 1 ]; then
-            echo "Expected 1 packed tarball in $RUNNER_TEMP/npm-release, found ${#tarballs[@]}"
-            exit 1
-          fi
-          npm publish "${tarballs[0]}" --access public --provenance --ignore-scripts --loglevel verbose
+        if: needs.prepare.outputs.published != 'true'
+        working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
+        run: npm publish ./package.tgz --access public --provenance --ignore-scripts --loglevel verbose
