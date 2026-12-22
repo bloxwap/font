@@ -19,6 +19,7 @@ on:
       - .github/workflows/security-nightly.yml
       - .github/workflows/**        # enforced workflow lint runs on workflow changes
       - .github/actions/**
+      - .github/scripts/**
       - osv-scanner.toml
       - .gitleaksignore
       - .gitleaks.toml

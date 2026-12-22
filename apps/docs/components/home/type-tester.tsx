@@ -6,7 +6,7 @@ import { FamilyPicker, Range, Segmented, Switch } from '@/components/ui/controls
 import { CopyTextButton } from '@/components/ui/copy-text-button';
 import { toast } from '@/components/ui/toast';
 import { familyLanguage, fontStack, instanceName, weightLadder } from '@/lib/families';
-import { DEFAULT_ON, featureRank } from '@/lib/features';
+import { DEFAULT_ON, enableKnownFeature, featureRank } from '@/lib/features';
 import { loadFamily, loadGlyphs, useAsync, TESTER_EVENT, type TesterRequest } from '@/lib/client-data';
 import { bwTracking } from '@/lib/tracking';
 import type { FeatureSummary, TesterFamily } from '@/lib/types';
@@ -157,7 +157,7 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
     setView('text');
     if (request.feature) {
       const tag = request.feature;
-      window.setTimeout(() => setFeatures((f) => (tag in f ? { ...f, [tag]: true } : f)), 60);
+      window.setTimeout(() => setFeatures((f) => enableKnownFeature(f, tag)), 60);
     }
     if (scroll) {
       document.getElementById('tester')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -181,7 +181,7 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
       // tnum and pnum are mutually exclusive
       if (next[tag] && (tag === 'tnum' || tag === 'pnum')) {
         const other = tag === 'tnum' ? 'pnum' : 'tnum';
-        if (other in next) next[other] = false;
+        if (Object.hasOwn(next, other)) next[other] = false;
       }
       return next;
     });

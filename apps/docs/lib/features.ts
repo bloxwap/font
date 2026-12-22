@@ -47,9 +47,17 @@ export const FEATURE_INFO: Record<string, { description: string; sample?: string
   vert: { description: 'Vertical alternates for vertical text.' },
 };
 
+/** Safely enable a requested feature tag only if it is an own key of the current feature map. */
+export function enableKnownFeature(
+  current: Record<string, boolean>,
+  tag: string,
+): Record<string, boolean> {
+  return Object.hasOwn(current, tag) ? { ...current, [tag]: true } : current;
+}
+
 /** label = the stylistic set's own name (from the font, or tools/bwfont/features.py SS_NAMES). */
 export function featureDescription(tag: string, name: string, chars: string, label?: string | null): string {
-  if (FEATURE_INFO[tag]) return FEATURE_INFO[tag].description;
+  if (Object.hasOwn(FEATURE_INFO, tag)) return FEATURE_INFO[tag]!.description;
   if (/^(ss|cv)\d\d$/.test(tag)) {
     // The label (e.g. "Single-storey a") is shown as the title, so describe the set and what it touches.
     return chars ? `${name}: changes ${[...chars].slice(0, 12).join(' ')}.` : `${name}.`;
@@ -59,7 +67,7 @@ export function featureDescription(tag: string, name: string, chars: string, lab
 
 /** Text that shows a feature's effect: curated samples first, then the characters it changes. */
 export function featureSample(tag: string, chars: string, sequences: string[]): string {
-  const curated = FEATURE_INFO[tag]?.sample;
+  const curated = Object.hasOwn(FEATURE_INFO, tag) ? FEATURE_INFO[tag]?.sample : undefined;
   if (curated) return curated;
   if (/^(ss|cv)\d\d$/.test(tag) && chars) return [...chars].slice(0, 14).join(' ');
   if (sequences.length) return sequences.slice(0, 6).join(' ');

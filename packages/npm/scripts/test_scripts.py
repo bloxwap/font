@@ -232,6 +232,48 @@ class StaticSourcesUnitTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'must carry the repository OFL license'):
                     static_sources.fetch_zip(entry, cache=cache)
 
+            # Path traversal rejected BEFORE checking disk even if the escaped target exists.
+            escaped = base / 'escaped.zip'
+            escaped.write_bytes(b'outside-cache')
+            traversal_entry = dict(
+                tag='v0.3.0',
+                asset='../../escaped.zip',
+                sha256=static_sources.sha256(b'outside-cache'),
+                files=[],
+            )
+            with self.assertRaisesRegex(RuntimeError, 'Invalid locked release source'):
+                static_sources.fetch_zip(traversal_entry, cache=cache)
+
+            traversal_tag = dict(
+                tag='v0.3.0/../../',
+                asset='escaped.zip',
+                sha256=static_sources.sha256(b'outside-cache'),
+                files=[],
+            )
+            with self.assertRaisesRegex(RuntimeError, 'Invalid locked release source'):
+                static_sources.fetch_zip(traversal_tag, cache=cache)
+
+            # Oversized network response rejected before hashing/caching.
+            with patch.object(static_sources, 'MAX_ZIP_BYTES', 16), \
+                 patch.object(static_sources, 'urlopen', return_value=BytesIO(b'x' * 32)):
+                with self.assertRaisesRegex(RuntimeError, 'exceeds 16 bytes'):
+                    static_sources.fetch_zip(good_entry, cache=cache)
+
+            # Temp file is unlinked if atomic replace fails.
+            good_zip = make_zip([(inner, payload), ('BloxwapSans/OFL.txt', lic)])
+            good_zip_entry = dict(
+                tag='v0.3.0',
+                asset='BloxwapSans.zip',
+                sha256=static_sources.sha256(good_zip),
+                files=[dict(path=inner, sha256=static_sources.sha256(payload))],
+            )
+            with patch.object(static_sources, 'REPO', base), \
+                 patch.object(static_sources, 'urlopen', return_value=BytesIO(good_zip)), \
+                 patch.object(Path, 'replace', side_effect=OSError('disk full')):
+                with self.assertRaisesRegex(OSError, 'disk full'):
+                    static_sources.fetch_zip(good_zip_entry, cache=cache)
+            self.assertEqual(list((cache / 'v0.3.0').iterdir()), [])
+
     def test_resolve_sources_verify_vars_and_multifamily_threads(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)

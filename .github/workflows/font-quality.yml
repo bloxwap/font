@@ -2,9 +2,7 @@ name: Font delivery quality
 on:
   pull_request:
   workflow_dispatch:
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
 concurrency:
   group: font-quality-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -12,9 +10,10 @@ jobs:
   # Job-level path filter (not on.pull_request.paths): the workflow always starts, so
   # required checks are skipped-success instead of sitting pending on unrelated PRs.
   changes:
-    # Security: never run fork PR code on the self-hosted runner.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, macOS, ARM64]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
     timeout-minutes: 5
     outputs:
       assets: ${{ steps.paths.outputs.assets }}
@@ -24,22 +23,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          clean: false
       - id: paths
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
           scripts/ci-paths.sh coverage
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "assets=true" >> "$GITHUB_OUTPUT"
-            echo "docs=true" >> "$GITHUB_OUTPUT"
-            echo "toolchain=true" >> "$GITHUB_OUTPUT"
-            echo "Running the full suite (${{ github.event_name }})"
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            {
+              echo "assets=true"
+              echo "docs=true"
+              echo "toolchain=true"
+            } >> "$GITHUB_OUTPUT"
+            echo "Running the full suite ($EVENT_NAME)"
             exit 0
           fi
           files="$RUNNER_TEMP/pr-files.txt"
-          gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" --jq '.[].filename' > "$files"
+          gh api --paginate "repos/$REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename' > "$files"
           echo "Changed files:"
           cat "$files"
           GITHUB_OUTPUT="$GITHUB_OUTPUT" scripts/ci-paths.sh fold < "$files"
@@ -47,46 +50,35 @@ jobs:
 
   assets:
     needs: changes
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.changes.outputs.assets == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
+    if: needs.changes.outputs.assets == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          clean: false
-      - name: Selective clean (preserve node_modules)
-        run: git clean -ffdx -e node_modules -e '**/node_modules'
       # Public release downloads need no auth; a per-run temp cache avoids GitHub cache saves.
       - name: Static source cache location
         working-directory: .
         run: echo "BLOXWAP_STATIC_SOURCES_CACHE=$RUNNER_TEMP/font-static-sources-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
-      - name: Require Homebrew Python 3.12
-        run: .github/scripts/macos-python.sh
-      # No cache: npm. Persistent minis already keep bun/npm stores on disk;
-      # setup-node's post step is 0s here, and a GitHub npm cache would only add
-      # restore/save. package-manager-cache matches publish_npm.yml.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
+          bun-version-file: package.json
           no-cache: true
-      - name: Install JS and Python font tooling in parallel
+      - name: Install JS and hash-pinned Python font tooling in parallel
         run: |
           set -euo pipefail
-          venv="$HOME/.cache/bloxwap-font/npm-venv-4.66.1-1.2.1"
+          venv="$RUNNER_TEMP/npm-venv"
           bun install --frozen-lockfile & p_bun=$!
           (
-            if [ ! -x "$venv/bin/python" ]; then
-              mkdir -p "$(dirname "$venv")"
-              tmp_venv="$RUNNER_TEMP/npm-venv"
-              python -m venv "$tmp_venv"
-              "$tmp_venv/bin/pip" install --quiet 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
-              mv -n "$tmp_venv" "$venv" 2>/dev/null || rm -rf "$tmp_venv"
-            fi
+            python3 -m venv "$venv"
+            "$venv/bin/pip" install --quiet --require-hashes --no-deps -r packages/npm/requirements-ci.txt
           ) & p_py=$!
           rc=0
           wait "$p_bun" || rc=1
@@ -96,14 +88,10 @@ jobs:
             echo "FONT_PYTHON=$venv/bin/python" >> "$GITHUB_ENV"
           fi
           exit "$rc"
-      # Do not save generated fonts with actions/cache: generate is ~1 min, but
-      # GitHub cache save of this tree has taken 41–887s on these minis.
       # Fetch public, hash-pinned family zips only when dist sources are absent.
       # Use job-local storage without a GitHub cache save.
       - name: Generate package fonts
-        run: |
-          export PATH="$HOME/.cache/bloxwap-font/npm-venv-4.66.1-1.2.1/bin:$PATH"
-          node packages/npm/scripts/build.mjs
+        run: node packages/npm/scripts/build.mjs
       # Run npm package tests, next-fixture check/build, and npm pack in parallel.
       - name: Test package, build next-fixture, and check packed tarball in parallel
         run: |
@@ -126,9 +114,10 @@ jobs:
 
   docs-build:
     needs: changes
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.changes.outputs.docs == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     timeout-minutes: 30
     env:
       NEXT_PUBLIC_BASE_PATH: /font
@@ -139,27 +128,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          clean: false
-      - name: Selective clean (preserve node_modules)
-        run: git clean -ffdx -e node_modules -e '**/node_modules'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
+          bun-version-file: package.json
           no-cache: true
       - run: bun install --frozen-lockfile
       - name: Build static docs site
         run: bun run docs:build
-      - name: Lint, typecheck, unit tests, and Playwright check in parallel
+      - name: Lint, typecheck, unit tests, and Playwright install in parallel
         run: |
           set -euo pipefail
           bun run lint & p1=$!
           (cd apps/docs && bunx tsc --noEmit) & p2=$!
           (cd apps/docs && bun run test:unit) & p3=$!
-          (
-            cd apps/docs
-            if ! node -e "const fs = require('fs'), { chromium, webkit } = require('playwright'); process.exit(fs.existsSync(chromium.executablePath()) && fs.existsSync(webkit.executablePath()) ? 0 : 1)" 2>/dev/null; then
-              bunx playwright install chromium webkit
-            fi
-          ) & p4=$!
+          (cd apps/docs && bunx playwright install --with-deps chromium webkit) & p4=$!
           rc=0
           for pid in "$p1" "$p2" "$p3" "$p4"; do wait "$pid" || rc=1; done
           exit "$rc"
@@ -196,36 +182,22 @@ jobs:
 
   font-toolchain:
     needs: changes
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (needs.changes.outputs.toolchain == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
+    if: needs.changes.outputs.toolchain == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          clean: false
       - name: Python 3.12 toolchain
         run: |
           set -euo pipefail
-          if ! command -v uv >/dev/null 2>&1; then
-            # Pin the official uv release and verify SHA-256 instead of curl | sh.
-            UV_URL=https://github.com/astral-sh/uv/releases/download/0.13.6/uv-aarch64-apple-darwin.tar.gz
-            UV_SHA256=60fbd5c8a1ed681845eea28d9d622fcde03c51e91a43465b64a1e17db1ed3472
-            tmp="$RUNNER_TEMP/uv-aarch64-apple-darwin.tar.gz"
-            curl -fsSL "$UV_URL" -o "$tmp"
-            echo "$UV_SHA256  $tmp" | shasum -a 256 -c -
-            mkdir -p "$HOME/.local/bin"
-            tar -xzf "$tmp" -C "$HOME/.local/bin" --strip-components 1 uv-aarch64-apple-darwin/uv
-            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-            export PATH="$HOME/.local/bin:$PATH"
-          fi
-          hash=$(shasum -a 256 packages/font/requirements.txt | awk '{print $1}')
-          venv="$HOME/.cache/bloxwap-font/venv-$hash"
-          if [ ! -x "$venv/bin/python" ]; then
-            uv venv "$venv" --python 3.12
-            uv pip install --python "$venv/bin/python" -r packages/font/requirements.txt
-          fi
+          venv="$RUNNER_TEMP/toolchain-venv"
+          python3 -m venv "$venv"
+          "$venv/bin/python" --version
+          "$venv/bin/pip" install --quiet --require-hashes --no-deps -r packages/font/requirements-lock.txt
           echo "$venv/bin" >> "$GITHUB_PATH"
           echo "FONT_PYTHON=$venv/bin/python" >> "$GITHUB_ENV"
       - name: Toolchain tests and skeleton checks
@@ -249,36 +221,44 @@ jobs:
   # selected check did not actually succeed. Allow-listed doc edits stay a no-op.
   docs:
     needs: [changes, docs-build, assets, font-toolchain]
-    # Security: never run fork PR code on the self-hosted runner.
-    if: (always() && !cancelled()) && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: [self-hosted, macOS, ARM64]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    permissions: {}
     timeout-minutes: 5
     steps:
       - name: Required docs checks
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          DOCS_ENABLED: ${{ needs.changes.outputs.docs }}
+          ASSETS_ENABLED: ${{ needs.changes.outputs.assets }}
+          TOOLCHAIN_ENABLED: ${{ needs.changes.outputs.toolchain }}
+          DOCS_BUILD_RESULT: ${{ needs.docs-build.result }}
+          ASSETS_RESULT: ${{ needs.assets.result }}
+          TOOLCHAIN_RESULT: ${{ needs.font-toolchain.result }}
         run: |
           set -euo pipefail
-          echo "changes=${{ needs.changes.result }} docs=${{ needs.changes.outputs.docs }} assets=${{ needs.changes.outputs.assets }} toolchain=${{ needs.changes.outputs.toolchain }}"
-          echo "docs-build=${{ needs.docs-build.result }} assets-job=${{ needs.assets.result }} toolchain-job=${{ needs.font-toolchain.result }}"
-          if [ "${{ needs.changes.result }}" != "success" ]; then
+          echo "changes=$CHANGES_RESULT docs=$DOCS_ENABLED assets=$ASSETS_ENABLED toolchain=$TOOLCHAIN_ENABLED"
+          echo "docs-build=$DOCS_BUILD_RESULT assets-job=$ASSETS_RESULT toolchain-job=$TOOLCHAIN_RESULT"
+          if [ "$CHANGES_RESULT" != "success" ]; then
             echo "Path filter job failed"
             exit 1
           fi
           failed=0
-          if [ "${{ needs.changes.outputs.docs }}" = "true" ] && [ "${{ needs.docs-build.result }}" != "success" ]; then
+          if [ "$DOCS_ENABLED" = "true" ] && [ "$DOCS_BUILD_RESULT" != "success" ]; then
             echo "Docs quality checks failed"
             failed=1
           fi
-          if [ "${{ needs.changes.outputs.assets }}" = "true" ] && [ "${{ needs.assets.result }}" != "success" ]; then
+          if [ "$ASSETS_ENABLED" = "true" ] && [ "$ASSETS_RESULT" != "success" ]; then
             echo "Asset checks failed"
             failed=1
           fi
-          if [ "${{ needs.changes.outputs.toolchain }}" = "true" ] && [ "${{ needs.font-toolchain.result }}" != "success" ]; then
+          if [ "$TOOLCHAIN_ENABLED" = "true" ] && [ "$TOOLCHAIN_RESULT" != "success" ]; then
             echo "Font toolchain checks failed"
             failed=1
           fi
           if [ "$failed" -ne 0 ]; then
             exit 1
           fi
-          if [ "${{ needs.changes.outputs.docs }}" != "true" ] && [ "${{ needs.changes.outputs.assets }}" != "true" ] && [ "${{ needs.changes.outputs.toolchain }}" != "true" ]; then
+          if [ "$DOCS_ENABLED" != "true" ] && [ "$ASSETS_ENABLED" != "true" ] && [ "$TOOLCHAIN_ENABLED" != "true" ]; then
             echo "Only allow-listed paths changed; required check is a no-op"
           fi

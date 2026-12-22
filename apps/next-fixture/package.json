@@ -3,6 +3,6 @@
  "private": true,
  "type": "module",
  "scripts": {"build":"next typegen && node ../../scripts/typecheck.mjs && next build", "check":"next typegen && node ../../scripts/typecheck.mjs"},
- "dependencies": {"@bloxwap/font":"workspace:*", "next":"16.4.6", "react":"^19.3.1", "react-dom":"^19.3.1"},
- "devDependencies": {"typescript":"6.0.3", "tsrs":"0.18.0-ts7.1.0-dev.20260929", "@types/react":"^19.3.0", "@types/node":"^26.6.5"}
+ "dependencies": {"@bloxwap/font":"workspace:*", "next":"16.5.3", "react":"^19.3.1", "react-dom":"^19.3.1"},
+ "devDependencies": {"typescript":"6.0.3", "tsrs":"7.1.0", "@types/react":"^19.3.4", "@types/node":"^26.6.12"}
 }

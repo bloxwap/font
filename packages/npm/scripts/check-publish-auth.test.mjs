@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const scriptUrl = new URL('check-publish-auth.mjs', import.meta.url);
@@ -133,5 +135,25 @@ test('check-publish-auth covers the OIDC success path in the coverage process', 
     await checkPublishAuth();
   } finally {
     process.env = previous;
+  }
+});
+
+test('CI workflows and scripts contain no unverified curl-pipe-sh execution', async () => {
+  const githubDir = fileURLToPath(new URL('../../../.github', import.meta.url));
+  const walk = async (dir) => {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    const files = [];
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) files.push(...await walk(full));
+      else if (entry.isFile()) files.push(full);
+    }
+    return files;
+  };
+  const files = await walk(githubDir);
+  assert.ok(files.length > 0, 'expected workflow files under .github/');
+  for (const file of files) {
+    const content = await readFile(file, 'utf8');
+    assert.doesNotMatch(content, /\bcurl\b[^\n|]*\|\s*(?:ba)?sh\b/, `unverified curl | sh in ${file}`);
   }
 });

@@ -35,6 +35,15 @@ export function defaultOptions(env = process.env) {
 // BloxwapSans[wght].woff2 -> BloxwapSans-Variable.woff2, BloxwapPixel-Italic[ROND,wght].woff2 -> BloxwapPixel-Italic-Variable.woff2.
 export const packaged = (file) => file.replace(/\[[A-Za-z,]+\](?=\.)/, '-Variable');
 
+const SAFE_CSS_SEGMENT = /^[A-Za-z0-9._[\],-]+$/;
+
+export function validateCssAssetSegment(segment, label) {
+  if (!segment || segment.includes('..') || !SAFE_CSS_SEGMENT.test(segment)) {
+    throw new Error(`Invalid CSS asset ${label}: ${JSON.stringify(segment)}`);
+  }
+  return segment;
+}
+
 export const header = (title) =>
   `/*\n * ${title}\n * @bloxwap/font — https://bloxwap.github.io/font/ — SIL Open Font License 1.1. © 2026 Bloxwap, Inc.\n */\n`;
 
@@ -90,7 +99,11 @@ export async function assemblePackage(options = {}) {
   // Package-relative URLs: no cache-busting query (the npm version does that) and no variable/ folder.
   const site = siteRaw.replace(
     /url\("fonts\/([^/]+)\/variable\/(?:subsets\/)?([^"?]+)(?:\?[^"]*)?"\)/g,
-    (_, family, file) => `url("./fonts/${family}/${packaged(decodeURIComponent(file))}")`,
+    (_, family, file) => {
+      const safeFamily = validateCssAssetSegment(family, 'family');
+      const safeFile = validateCssAssetSegment(packaged(decodeURIComponent(file)), 'filename');
+      return `url("./fonts/${safeFamily}/${safeFile}")`;
+    },
   );
   const faces = site.match(/@font-face \{[^}]*\}/g) ?? [];
   if (faces.length < 3) throw new Error(`expected @font-face rules in bloxwap-font.css, found ${faces.length}`);

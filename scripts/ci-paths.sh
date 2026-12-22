@@ -24,7 +24,7 @@ classify() {
       ;;
   esac
   case "$file" in
-    apps/next-fixture/*|packages/npm/*|LICENSE|apps/docs/public/*|packages/font/*|.github/scripts/*|.github/workflows/font-quality.yml|.github/workflows/publish_npm.yml|.github/workflows/static-sources.yml|package.json|bun.lock)
+    apps/next-fixture/*|packages/npm/*|LICENSE|apps/docs/public/*|packages/font/*|.github/scripts/*|.github/workflows/font-quality.yml|.github/workflows/publish_npm.yml|package.json|bun.lock)
       assets=true
       ;;
   esac
@@ -62,20 +62,6 @@ coverage() {
   echo "ci-paths: every tracked file is allow-listed or runs a check"
 }
 
-fold() {
-  local file
-  assets=false
-  docs=false
-  toolchain=false
-  while IFS= read -r file || [ -n "$file" ]; do
-    [ -z "$file" ] && continue
-    classify "$file"
-    [ "${file_assets:-false}" = true ] && assets=true
-    # classify overwrites assets/docs/toolchain; OR them via locals
-  done
-}
-
-# fold is implemented below by re-reading; the function above is replaced.
 fold_files() {
   local file a=false d=false t=false
   while IFS= read -r file || [ -n "$file" ]; do

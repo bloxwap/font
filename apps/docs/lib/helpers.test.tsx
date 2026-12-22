@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { coverageHighlights } from './coverage';
 import { PRIMARY, familyLanguage, fontStack, instanceName, shortName, weightLadder } from './families';
-import { DEFAULT_ON, FEATURE_INFO, featureDescription, featureRank, featureSample } from './features';
+import { DEFAULT_ON, FEATURE_INFO, enableKnownFeature, featureDescription, featureRank, featureSample } from './features';
 import { baseOptions } from './layout.shared';
 import { QUICK_ROLL } from './number-flow';
 import { RELEASE_TAG } from './release-version';
@@ -90,6 +90,17 @@ test('features helpers rank tags and build descriptions and preview samples', ()
   assert.equal(featureSample('salt', 'abc', ['->', '=>']), '-> =>');
   assert.equal(featureSample('salt', 'abcdef', []), 'abcdef');
   assert.equal(featureSample('salt', '', []), '');
+
+  // Prototype keys from untrusted URL query parameters must not match or mutate feature state.
+  const baseFeatures = { zero: false, ss01: false };
+  for (const protoKey of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+    const next = enableKnownFeature(baseFeatures, protoKey);
+    assert.strictEqual(next, baseFeatures);
+    assert.equal(Object.hasOwn(next, protoKey), false);
+    assert.equal(featureDescription(protoKey, 'Fallback', ''), 'Fallback');
+    assert.equal(featureSample(protoKey, '', []), '');
+  }
+  assert.deepEqual(enableKnownFeature(baseFeatures, 'zero'), { zero: true, ss01: false });
 });
 
 test('site, social, number-flow, release-version, and layout.shared helpers return consistent URLs and metadata', () => {
