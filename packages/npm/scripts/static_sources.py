@@ -21,6 +21,7 @@ LOCK = ROOT / 'static-sources.json'
 DIST = REPO / 'packages/font/fonts'
 DOWNLOADS = REPO / 'apps/docs/public/downloads'
 RELEASES = 'https://github.com/bloxwap/font/releases/download'
+MAX_ZIP_BYTES = 256 * 1024 * 1024
 
 
 def sha256(data):
@@ -77,15 +78,20 @@ def lock_sources(tag, downloads=DOWNLOADS, output=LOCK):
 
 
 def fetch_zip(entry, cache=None):
+    tag, asset = entry['tag'], entry['asset']
+    if (not isinstance(tag, str) or not isinstance(asset, str)
+            or '..' in tag or '..' in asset
+            or not re.fullmatch(r'v[0-9A-Za-z._-]+', tag)
+            or not re.fullmatch(r'[A-Za-z0-9._-]+\.zip', asset)):
+        raise RuntimeError(f'Invalid locked release source: {tag}/{asset}')
     base = Path(cache or os.environ.get('BLOXWAP_STATIC_SOURCES_CACHE',
-                                      Path.home() / '.cache/bloxwap-font/static-sources'))
-    target = base / entry['tag'] / entry['asset']
+                                      Path.home() / '.cache/bloxwap-font/static-sources')).resolve()
+    target = (base / tag / asset).resolve()
+    if not target.is_relative_to(base):
+        raise RuntimeError(f'Invalid locked release source: {tag}/{asset}')
     if target.exists():
         data = verify(target.read_bytes(), entry['sha256'], target)
     else:
-        tag, asset = entry['tag'], entry['asset']
-        if not re.fullmatch(r'v[\w.-]+', tag) or not re.fullmatch(r'[A-Za-z0-9._-]+\.zip', asset):
-            raise RuntimeError(f'Invalid locked release source: {tag}/{asset}')
         url = f"{RELEASES}/{tag}/{asset}"
         if not url.startswith(f"{RELEASES}/"):
             raise RuntimeError(f'Refusing to fetch {url}')
@@ -93,7 +99,10 @@ def fetch_zip(entry, cache=None):
         try:
             # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected -- URL is https://github.com/bloxwap/font/releases/download plus a validated lockfile tag and zip name; body is SHA-256 verified
             with urlopen(url, timeout=120) as response:
-                data = verify(response.read(), entry['sha256'], url)
+                raw = response.read(MAX_ZIP_BYTES + 1)
+                if len(raw) > MAX_ZIP_BYTES:
+                    raise RuntimeError(f'Release asset exceeds {MAX_ZIP_BYTES} bytes: {url}')
+                data = verify(raw, entry['sha256'], url)
         except OSError as error:
             raise RuntimeError(f'Cannot fetch {url}: {error}. Provide matching dist WOFF2s or '
                                'run static_sources.py fetch with network access.') from error
@@ -106,10 +115,16 @@ def fetch_zip(entry, cache=None):
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
         # Readers never observe a partially downloaded zip.
-        with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temporary:
-            temporary.write(data)
-            temporary_path = Path(temporary.name)
-        temporary_path.replace(target)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as temporary:
+                temporary_path = Path(temporary.name)
+                temporary.write(data)
+            temporary_path.replace(target)
+        except BaseException:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
+            raise
     return target
 
 

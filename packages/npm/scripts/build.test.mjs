@@ -13,6 +13,7 @@ import {
   runFaces,
   syncFile,
   syncText,
+  validateCssAssetSegment,
 } from './build.mjs';
 
 const buildScript = fileURLToPath(new URL('build.mjs', import.meta.url));
@@ -106,6 +107,32 @@ test('packaged renames variable axis brackets and preserves static names', () =>
   assert.equal(packaged('BloxwapSans[wght].woff2'), 'BloxwapSans-Variable.woff2');
   assert.equal(packaged('BloxwapPixel-Italic[ROND,wght].latin.woff2'), 'BloxwapPixel-Italic-Variable.latin.woff2');
   assert.equal(packaged('LICENSE'), 'LICENSE');
+});
+
+test('validateCssAssetSegment and assemblePackage reject CSS injection and path traversal', async () => {
+  assert.equal(validateCssAssetSegment('BloxwapSans-Variable.woff2', 'filename'), 'BloxwapSans-Variable.woff2');
+  for (const bad of ['', '../escape.woff2', 'a/b.woff2', 'a\\b.woff2', 'foo");body{color:red', 'line\nbreak.woff2']) {
+    assert.throws(() => validateCssAssetSegment(bad, 'filename'), /Invalid CSS asset filename/);
+  }
+  await withTempFixture(async ({ repo, pkg, pub }) => {
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/BloxwapSans%22%29%3B.woff2") format("woff2"); }\n',
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      /Invalid CSS asset filename/,
+    );
+
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/..%2Fescape.woff2") format("woff2"); }\n',
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      /Invalid CSS asset filename/,
+    );
+  });
 });
 
 test('header and defaultOptions compute expected metadata and fallback paths', () => {

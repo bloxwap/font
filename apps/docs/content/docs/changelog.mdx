@@ -3,6 +3,12 @@ title: Changelog
 description: Release history of Bloxwap Font.
 ---
 
+## 0.4.1
+
+- **CI/CD and release supply-chain hardening.** Bound `publish_npm.yml` (`release` and `workflow_dispatch`) strictly to the exact dereferenced `v<version>` git tag commit on `origin/main`, eliminated artifact script execution inside the OIDC-privileged publish job with SHA-256 tarball attestation, migrated `font-quality.yml` PR jobs off persistent self-hosted runners onto ephemeral `ubuntu-24.04` runners, removed `.github/scripts/macos-python.sh` (`curl | sh`), pinned Bun via `packageManager` with `no-cache: true` and removed mutable Actions caches from `docs.yml`, and locked Python CI/toolchain installs with SHA-256 hashes (`--require-hashes`).
+- **Source hardening and security policy.** Added `SECURITY.md`, guarded Type Tester URL feature parameters with `Object.hasOwn`, validated static-source cache paths/download bounds before disk access, validated decoded font filenames before CSS interpolation, hardened the local docs preview server with `realpath` containment and safe 404 fallback, and isolated Hyperglot execution from persistent pickle caches.
+- **Dependency updates.** Updated workspace JS/TS and Python font toolchain dependencies to the latest compatible releases and resolved all fixable OSV advisories. Font binaries reuse the immutable `v0.4.0` font release.
+
 ## 0.4.0
 
 - **Room between letters at heavy weights.** Bloxwap Sans no longer crowds as the weight grows. The sidebearing target stays at Regular's value through Black, and diagonal and open letters (A, V, T, Z, k, r, y) get a larger minimum sidebearing at heavy weights. At Black, `nn` gains 36 units, `oo` 31, `HH` 41, and `VZ`, `rt` and `ry` roughly double. Thin and Regular advance widths are unchanged.

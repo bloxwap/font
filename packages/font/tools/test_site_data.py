@@ -30,8 +30,29 @@ class LanguageCacheTests(unittest.TestCase):
                   patch.object(site_data, "_check_languages", side_effect=check)):
                 site_data._languages_of(Path(tmp) / "font.ttf")
                 self.assertTrue(cache.is_dir())
+                # Persistent pickle files must never be published into CACHE.
+                self.assertEqual(list(cache.glob("*.pickle")), [])
         self.assertEqual(language.LANGUAGE_CACHE_FILE, previous)
         self.assertFalse(paths[0].exists())
+
+    def test_hyperglot_never_loads_untrusted_pickle_from_cache(self):
+        from hyperglot import language
+
+        seen_exists = []
+
+        def check(path, checker):
+            native = Path(language.LANGUAGE_CACHE_FILE)
+            seen_exists.append(native.exists())
+            return {"count": 0, "scripts": []}
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp) / ".hyperglot-cache"
+            cache.mkdir()
+            (cache / f"languages-{site_data.version('hyperglot')}.pickle").write_bytes(b"untrusted pickle")
+            with (patch.object(site_data, "CACHE", cache),
+                  patch.object(site_data, "_check_languages", side_effect=check)):
+                site_data._languages_of(Path(tmp) / "font.ttf")
+        self.assertEqual(seen_exists, [False])
 
     def test_legacy_pickle_is_replaced_with_cache_directory(self):
         with tempfile.TemporaryDirectory() as tmp:

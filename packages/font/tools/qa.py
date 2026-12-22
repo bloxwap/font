@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Release QA: OTS (browser sanitizer) on every font, basic table sanity,
 glyph/cmap counts and Hyperglot language support.  usage: qa.py [fonts_dir]"""
-import json, os, subprocess, sys
+import json, os, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import ots
@@ -11,10 +11,11 @@ from check_unicode import unicode_errors
 
 def _check_file(path: Path):
     ots_err = None
-    r = ots.sanitize(str(path), "/dev/null", capture_output=True)
+    resolved = path.resolve()
+    r = ots.sanitize(str(resolved), "/dev/null", capture_output=True)
     if r.returncode != 0:
         ots_err = (path.name, (r.stderr or b"").decode()[:300])
-    with TTFont(path) as font:
+    with TTFont(resolved) as font:
         uni_errs = [(path.name, error) for error in unicode_errors(font)]
     return ots_err, uni_errs
 
@@ -38,8 +39,9 @@ def _check_family(fam: Path):
             gsub = sorted({fr.FeatureTag for fr in t["GSUB"].table.FeatureList.FeatureRecord}) if "GSUB" in t else []
             gpos = sorted({fr.FeatureTag for fr in t["GPOS"].table.FeatureList.FeatureRecord}) if "GPOS" in t else []
             info["features"] = sorted(set(gsub) | set(gpos))
-        out = subprocess.run([str(Path(sys.executable).parent / "hyperglot"), str(vf[0])],
-                             capture_output=True, text=True).stdout
+        with tempfile.TemporaryDirectory(prefix="bloxwap-hyperglot-qa-") as tmp:
+            out = subprocess.run([str(Path(sys.executable).parent / "hyperglot"), str(vf[0].resolve())],
+                                 cwd=tmp, capture_output=True, text=True).stdout
         tot = [l for l in out.splitlines() if "languages supported in total" in l]
         info["languages"] = int(tot[0].split()[0]) if tot else 0
     return fam.name, info, bad, unicode_bad

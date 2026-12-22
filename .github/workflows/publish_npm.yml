@@ -7,8 +7,7 @@ on:
     types: [published]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: publish-npm
@@ -29,12 +28,15 @@ jobs:
 
   prepare:
     # Free GitHub-hosted ubuntu-24.04 gives 1 Gbps static-source download and 2s tarball
-    # upload (replacing ~57s Mac mini upload) with clean-room build hygiene.
+    # upload with clean-room build hygiene.
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.value }}
       published: ${{ steps.exists.outputs.published }}
+      tarball_sha256: ${{ steps.pack.outputs.sha256 }}
     defaults:
       run:
         working-directory: packages/npm
@@ -42,6 +44,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
@@ -51,26 +54,36 @@ jobs:
         id: version
         run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
 
-      # The release tag and a manual dispatch must name the package version.
+      # Both release and manual dispatch must run from the exact commit tagged v<version> on main.
       # Tag and event come from the environment so the shell does not expand untrusted context.
-      - name: Require the git tag to match package.json
+      - name: Require HEAD to match release tag on main
         env:
           PACKAGE_VERSION: ${{ steps.version.outputs.value }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "release" ]; then
-            if [ "$RELEASE_TAG" != "v$PACKAGE_VERSION" ]; then
-              echo "release tag $RELEASE_TAG != v$PACKAGE_VERSION"
-              exit 1
-            fi
-          else
-            if ! git ls-remote --tags origin "refs/tags/v$PACKAGE_VERSION" | grep -q .; then
-              echo "refusing to publish: tag v$PACKAGE_VERSION does not exist"
-              exit 1
-            fi
+          if ! printf '%s' "$PACKAGE_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "refusing to publish: invalid package version '$PACKAGE_VERSION'"
+            exit 1
           fi
+          tag="v$PACKAGE_VERSION"
+          if [ "$EVENT_NAME" = "release" ] && [ "$RELEASE_TAG" != "$tag" ]; then
+            echo "release tag $RELEASE_TAG != $tag"
+            exit 1
+          fi
+          git fetch --force --no-tags origin "refs/tags/$tag:refs/tags/$tag" "+refs/heads/main:refs/remotes/origin/main"
+          head_sha=$(git rev-parse HEAD)
+          tag_sha=$(git rev-parse "refs/tags/$tag^{commit}")
+          if [ "$head_sha" != "$tag_sha" ]; then
+            echo "refusing to publish: HEAD ($head_sha) != $tag ($tag_sha)"
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$head_sha" refs/remotes/origin/main; then
+            echo "refusing to publish: $tag ($head_sha) is not on origin/main"
+            exit 1
+          fi
+          echo "Verified HEAD ($head_sha) matches $tag on origin/main"
 
       - name: Skip if this version is already on npm
         id: exists
@@ -91,25 +104,16 @@ jobs:
           }
           JS
 
-      - name: Stage release metadata
-        id: release
-        run: |
-          release_dir=$(mktemp -d "$RUNNER_TEMP/npm-release.XXXXXX")
-          echo "path=$release_dir" >> "$GITHUB_OUTPUT"
-          mkdir -p "$release_dir/scripts"
-          cp package.json "$release_dir/"
-          cp scripts/check-publish-auth.mjs "$release_dir/scripts/"
-
       - name: Static source cache location
         if: steps.exists.outputs.published != 'true'
         run: echo "BLOXWAP_STATIC_SOURCES_CACHE=$RUNNER_TEMP/font-static-sources-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
 
-      - name: Install Python font tooling
+      - name: Install hash-pinned Python font tooling
         if: steps.exists.outputs.published != 'true'
         run: |
           set -euo pipefail
           python3 -m venv "$RUNNER_TEMP/font-venv"
-          "$RUNNER_TEMP/font-venv/bin/pip" install --quiet 'fonttools[woff,unicode]==4.66.1' 'brotli==1.2.1'
+          "$RUNNER_TEMP/font-venv/bin/pip" install --quiet --require-hashes --no-deps -r requirements-ci.txt
           echo "$RUNNER_TEMP/font-venv/bin" >> "$GITHUB_PATH"
           echo "FONT_PYTHON=$RUNNER_TEMP/font-venv/bin/python" >> "$GITHUB_ENV"
 
@@ -119,19 +123,26 @@ jobs:
           node scripts/build.mjs
           npm test
 
-      # Pack once; the publish job uploads these exact tested bytes.
+      # Pack once and attest its SHA-256; the publish job uploads only these exact tested bytes.
       - name: Pack @bloxwap/font
+        id: pack
         if: steps.exists.outputs.published != 'true'
-        env:
-          RELEASE_DIR: ${{ steps.release.outputs.path }}
         run: |
-          npm pack --ignore-scripts --pack-destination "$RELEASE_DIR"
-          mv "$RELEASE_DIR"/bloxwap-font-*.tgz "$RELEASE_DIR/package.tgz"
+          set -euo pipefail
+          release_dir=$(mktemp -d "$RUNNER_TEMP/npm-release.XXXXXX")
+          npm pack --ignore-scripts --pack-destination "$release_dir"
+          mv "$release_dir"/bloxwap-font-*.tgz "$release_dir/package.tgz"
+          tarball_sha256=$(shasum -a 256 "$release_dir/package.tgz" | awk '{print $1}')
+          {
+            echo "path=$release_dir"
+            echo "sha256=$tarball_sha256"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: steps.exists.outputs.published != 'true'
         with:
           name: npm-release
-          path: ${{ steps.release.outputs.path }}/
+          path: ${{ steps.pack.outputs.path }}/package.tgz
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -146,6 +157,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        if: needs.prepare.outputs.published != 'true'
         with:
           name: npm-release
           path: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
@@ -155,7 +167,6 @@ jobs:
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
       - name: Verify bundled npm supports OIDC trusted publishing
-        working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           set -euo pipefail
           npm_version=$(npm --version)
@@ -167,10 +178,28 @@ jobs:
             }
           ' "$npm_version"
 
-      # Check authentication even if this version is already published.
+      # Check OIDC environment inline so no artifact JavaScript executes under id-token: write.
       - name: Verify npm publish authentication
+        run: |
+          set -euo pipefail
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] || [ -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]; then
+            echo "::error::GitHub OIDC credentials are missing; npm trusted publishing requires id-token: write."
+            exit 1
+          fi
+          echo "::notice::GitHub OIDC credentials present; publishing will use npm trusted publishing."
+
+      - name: Verify packed tarball digest
+        if: needs.prepare.outputs.published != 'true'
         working-directory: ${{ runner.temp }}/npm-release-${{ github.run_id }}-${{ github.run_attempt }}
-        run: node scripts/check-publish-auth.mjs
+        env:
+          EXPECTED_SHA256: ${{ needs.prepare.outputs.tarball_sha256 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$EXPECTED_SHA256" ]; then
+            echo "::error::Missing expected SHA-256 digest for package.tgz"
+            exit 1
+          fi
+          printf '%s  package.tgz\n' "$EXPECTED_SHA256" | shasum -a 256 -c -
 
       - name: Publish @bloxwap/font@${{ needs.prepare.outputs.version }}
         if: needs.prepare.outputs.published != 'true'

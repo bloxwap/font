@@ -597,34 +597,15 @@ def _languages_of(path: Path) -> dict:
     except Exception as e:  # pragma: no cover
         warn(f"hyperglot unavailable ({e}); skipping languages")
         return {"count": 0, "scripts": [], "error": "hyperglot unavailable"}
-    # Hyperglot's cwd-relative pickle conflicts with our cache directory and
-    # races between processes. Each worker gets a private copy of the language
-    # database, then publishes it atomically for later font-content cache misses.
+    # Hyperglot's cwd-relative pickle conflicts with our cache directory,
+    # races between processes, and uses pickle.load(). Isolate each invocation
+    # to an ephemeral temp directory and rely on the JSON result cache instead.
     with tempfile.TemporaryDirectory(prefix="bloxwap-hyperglot-") as tmp:
-        database = CACHE / f"languages-{version('hyperglot')}.pickle"
         native = Path(tmp) / "languages.pickle"
-        try:
-            shutil.copyfile(database, native)
-        except OSError:
-            pass
         previous = language.LANGUAGE_CACHE_FILE
         language.LANGUAGE_CACHE_FILE = str(native)
         try:
-            result = _check_languages(path, FontChecker)
-            if native.is_file() and "error" not in result:
-                pending = None
-                try:
-                    CACHE.mkdir(parents=True, exist_ok=True)
-                    with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as output:
-                        pending = Path(output.name)
-                    shutil.copyfile(native, pending)
-                    pending.replace(database)
-                except OSError as e:
-                    warn(f"could not cache Hyperglot database ({e})")
-                finally:
-                    if pending is not None:
-                        pending.unlink(missing_ok=True)
-            return result
+            return _check_languages(path, FontChecker)
         finally:
             language.LANGUAGE_CACHE_FILE = previous
 
