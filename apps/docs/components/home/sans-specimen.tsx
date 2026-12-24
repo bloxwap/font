@@ -73,7 +73,7 @@ export function SansSpecimen() {
     <article className="card card-ticker span-5" aria-labelledby="ticker-title">
       <div className="card-bar">
         <h3 id="ticker-title" className="card-title">Watchlist</h3>
-        <Switch label={<><code>tnum</code> tabular</>} checked={tabular} onChange={setTabular} />
+        <Switch label={<><code>tabular-nums</code></>} checked={tabular} onChange={setTabular} />
       </div>
       <div className="hig-table-scroll" role="region" tabIndex={0} aria-label="Watchlist table, horizontally scrollable">
       <table className="ticker">
@@ -88,7 +88,7 @@ export function SansSpecimen() {
         })}</tbody>
       </table>
       </div>
-      <p className="card-foot">Toggle <code>tnum</code> off to watch proportional figures shift as prices tick.</p>
+      <p className="card-foot">Toggle <code>tabular-nums</code> off (enabling <code>pnum</code>) to watch proportional figures shift as prices tick.</p>
     </article>
 
     <article className="card card-order span-5" aria-label="Order ticket sample">

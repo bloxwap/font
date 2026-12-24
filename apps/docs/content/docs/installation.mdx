@@ -3,7 +3,7 @@ title: Installation
 description: Download Bloxwap Font for desktop apps, install it from npm, self-host it with @font-face, or use it with Next.js, Tailwind CSS and CSS custom properties.
 ---
 
-For selective family/script CSS, the face manifest and native static TTF registration, see [Cross-platform typography](/docs/cross-platform). Those additions ship in 0.1.3.
+For selective family/script CSS, the face manifest (since 0.1.3) and consolidated native static TTF registration (since 0.1.4), see [Cross-platform typography](/docs/cross-platform).
 
 ## Download
 
@@ -62,7 +62,7 @@ body { font-family: "Bloxwap Sans", system-ui, sans-serif; }
 code, pre { font-family: "Bloxwap Mono", ui-monospace, monospace; }
 ```
 
-Core CSS splits each style into `latin`, `greek`, `cyrillic` and `other`, covering the full font. Greek and Cyrillic also carry the [explicit shared set](https://github.com/bloxwap/font/blob/main/packages/font/README.md#web-subsets) of combining marks, common punctuation and digits. Overlaps are limited to that set, and Latin is declared last to prefer it for independently matched common characters. Latin includes every Latin-script character, including Latin Extended, IPA and Vietnamese, plus its combining marks, punctuation, digits and currency. A Latin-only page loads 184,980 bytes of Sans upright instead of 310,848 bytes. Fonts download only when text uses them. For production we recommend self-hosting, so your site does not depend on another origin.
+Core CSS splits each style into `latin`, `greek`, `cyrillic` and `other`, covering the full font. Greek and Cyrillic also carry the [explicit shared set](https://github.com/bloxwap/font/blob/main/packages/font/README.md#web-subsets) of combining marks, common punctuation and digits. Overlaps are limited to that set, and Latin is declared last to prefer it for independently matched common characters. Latin includes every Latin-script character, including Latin Extended, IPA and Vietnamese, plus its combining marks, punctuation, digits and currency. A Latin-only page loads 186,332 bytes of Sans upright instead of 320,136 bytes. Fonts download only when text uses them. For production we recommend self-hosting, so your site does not depend on another origin.
 
 Each file retains every applicable layout feature; Latin words and accents stay together in one shaping font.
 

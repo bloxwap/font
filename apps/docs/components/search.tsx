@@ -18,7 +18,7 @@ function NoResults() {
   return <div className="search-state" role="status">
     <EmptyState
       title="No matching pages"
-      description="Try a family name such as Sans or Pixel, an OpenType feature such as tnum, or a topic such as variable fonts."
+      description="Try a family name such as Sans or Pixel, an OpenType feature such as pnum or ss01, or a topic such as variable fonts."
     />
   </div>;
 }

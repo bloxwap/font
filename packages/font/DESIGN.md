@@ -45,7 +45,8 @@ from ..skeleton import glyph, derive, G, mirror_x, mirror_y, shift, scale_about
 def n(g: G):
     bw = g.wd(436, 456)               # body (ink) width: sans value, mono value; grows with weight
     g.stem(0, 0, g.xh)                # stem with LEFT ink edge at x, ink spanning y0..y1
-    (g.pen(g.hw, 300, 0.52)           # start a smooth stroke at skeleton point, width factor 0.52
+    (g.pen(g.hw, 240, 0.84)           # start inside the stem, on its centre-line (width LEAD)
+        .l(g.hw, 300)                 # ride up the stem for a short straight run
         .v(240, g.xh - g.hh, w=1.0)   # quarter curve: leave vertically, arrive horizontally
         .h(bw - g.hw, 250)            # quarter curve: leave horizontally, arrive vertically
         .l(bw - g.hw, g.hh)           # straight line
@@ -124,7 +125,7 @@ Builder helpers (outer = *ink* coordinates, inset automatically):
   see `ALIASES` in `composites.py`; don't redraw them.
 * Variants by suffix (features are generated automatically): `.ss01…ss20`, `.cv01…`,
   `.pnum`, `.zero`, `.sups .subs .numr .dnom`, `.case`, `.sc`, `.loclSRB/.loclBGR`,
-  ligatures `a_b` (Sans `liga`), `a_b.code` (Mono `calt` code ligatures).
+  ligatures `a_b` (`liga`, e.g. Armenian ligatures), `a_b.code` (Mono `calt` code ligatures).
 
 ## Verify your work
 
@@ -150,8 +151,8 @@ After compiling, render the shipped fonts at actual UI sizes and every named
 weight, upright and italic:
 
 ```bash
-.venv/bin/python tools/readability_preview.py --out /tmp/bloxwap-readability
-.venv/bin/python tools/readability_preview.py --out /tmp/bloxwap-readability --italic
+.venv/bin/python tools/readability_preview.py --fonts fonts --out /tmp/bloxwap-readability
+.venv/bin/python tools/readability_preview.py --fonts fonts --out /tmp/bloxwap-readability --italic
 .venv/bin/python tools/readability_preview.py --out /tmp/bloxwap-readability/variable --variable-only
 .venv/bin/python tools/readability_preview.py --out /tmp/bloxwap-readability/scripts --scripts-only
 .venv/bin/python tools/check_unicode.py

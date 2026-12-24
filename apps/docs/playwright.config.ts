@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-// Verifies a served site (DOCS_URL, e.g. `npm run preview` or the deployed docs) in Chromium and WebKit.
+// Verifies a served site (DOCS_URL, e.g. `bun run preview` or the deployed docs) in Chromium and WebKit.
 const configuredWorkers = Number(process.env.PLAYWRIGHT_WORKERS);
 const workers = Number.isInteger(configuredWorkers) && configuredWorkers > 0 ? configuredWorkers : 1;
 

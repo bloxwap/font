@@ -8,7 +8,7 @@ From the repository root (or `bun run <script>` in this directory):
 
 | Command | What it does |
 | --- | --- |
-| `bun run fonts:setup` | Create `.venv` (Python 3.12 via [uv](https://docs.astral.sh/uv/)) from `requirements.txt` |
+| `bun run fonts:setup` | Create `.venv` (Python 3.12 via [uv](https://docs.astral.sh/uv/)) with hash-pinned packages from `requirements-lock.txt` (`--require-hashes --no-deps`) |
 | `bun run fonts:build` | Build every family; `bun run fonts:build sans mono` for selected ones |
 | `bun run fonts:web` | Re-package existing builds for the website (`apps/docs/public`) |
 | `bun run fonts:check` | Master compatibility + folded-stroke checks |

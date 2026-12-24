@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { gotoHydrated } from './helpers';
-// DOCS_URL=http://localhost:3904/font/ (npm run preview) or the deployed https://bloxwap.github.io/font/
+// DOCS_URL=http://localhost:3904/font/ (bun run preview) or the deployed https://bloxwap.github.io/font/
 const live = process.env.DOCS_URL;
 test.skip(!live, 'Set DOCS_URL to verify a served site');
 

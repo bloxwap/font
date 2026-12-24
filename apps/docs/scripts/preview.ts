@@ -29,7 +29,7 @@ export async function resolveStaticFile(realRoot: string, requestUrl: string, ba
 async function startServer() {
   const root = fileURLToPath(new URL('../out/', import.meta.url)).replace(/\/$/, '');
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
-  try { await stat(join(root, 'index.html')); } catch { throw new Error('Build the docs first with npm run build.'); }
+  try { await stat(join(root, 'index.html')); } catch { throw new Error('Build the docs first with bun run build.'); }
   const realRoot = await realpath(root);
   const server = createServer(async (request, response) => {
     try {

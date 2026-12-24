@@ -54,7 +54,7 @@ const USE = `body {
 }
 .price {
   font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1, "ss01" 1;
+  font-feature-settings: "ss01" 1;
 }
 code, pre {
   font-family: "Bloxwap Mono", ui-monospace, monospace;
