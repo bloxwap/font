@@ -8,6 +8,8 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
@@ -467,7 +469,8 @@ class FacesEdgeCaseTests(unittest.TestCase):
             manifest_path = base / 'manifest.json'
             # Stale manifest with old generator version is ignored cleanly.
             manifest_path.write_text(json.dumps(dict(version='0.0.0', generator='old', faces=[])))
-            result = faces.build(workers=1, paths=[subset_path], native_root=base / 'native', manifest_path=manifest_path)
+            with patch.object(faces, 'resolve_sources', return_value={}):
+                result = faces.build(workers=1, paths=[subset_path], native_root=base / 'native', manifest_path=manifest_path)
             self.assertEqual(len(result['faces']), 1)
             self.assertEqual(result['faces'][0]['subset'], 'latin')
 
@@ -476,9 +479,28 @@ class FacesEdgeCaseTests(unittest.TestCase):
         web = faces.web_face((var_path, None))
         self.assertIsNone(faces._web_cache_hit((var_path, None)))
         self.assertIs(faces._web_cache_hit((var_path, web)), web)
-        sources = static_sources.resolve_sources(['BloxwapPixel'])
         with TemporaryDirectory() as tmp:
-            native_root = Path(tmp)
+            base = Path(tmp)
+            static_path = base / 'BloxwapPixel-Regular.woff2'
+            fb = FontBuilder(1000, isTTF=True)
+            fb.setupGlyphOrder(['.notdef', 'A'])
+            fb.setupCharacterMap({ord('A'): 'A'})
+            empty = TTGlyphPen(None).glyph()
+            fb.setupGlyf({'.notdef': empty, 'A': empty})
+            fb.setupHorizontalMetrics({'.notdef': (500, 0), 'A': (600, 0)})
+            fb.setupHorizontalHeader(ascent=800, descent=-200)
+            fb.setupNameTable({'familyName': 'Bloxwap Pixel', 'styleName': 'Regular', 'version': 'Version 0.400'})
+            fb.setupOS2(usWeightClass=400)
+            fb.setupPost()
+            fb.font.flavor = 'woff2'
+            fb.save(static_path)
+            static_sha = static_sources.sha256(static_path.read_bytes())
+            sources = {
+                ('BloxwapPixel', 'BloxwapPixel-Regular.woff2'): (
+                    static_path, None, static_sha, 'BloxwapPixel.zip:BloxwapPixel/woff2/BloxwapPixel-Regular.woff2@v0.4.0',
+                ),
+            }
+            native_root = base / 'native'
             task = (web, 400, 'Regular', None, native_root, sources)
             self.assertIsNone(faces._native_cache_hit(task))
             built = faces.native_face(task)

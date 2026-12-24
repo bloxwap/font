@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { gotoHydrated } from './helpers';
 
 const live = process.env.DOCS_URL;
 test.skip(!live, 'Set DOCS_URL to verify a served site');
@@ -29,7 +30,7 @@ const cases = [
 ];
 
 test('copy and tester preserve source Unicode across scripts, alternates and ligatures', async ({ page }) => {
-  await page.goto(live!);
+  await gotoHydrated(page, live!);
   const glyphs = page.locator('#glyphs');
   const tester = page.locator('#tester');
   for (const sample of cases) {
@@ -76,7 +77,7 @@ test('Unicode names are searchable and unreachable glyphs cannot be copied', asy
     await ready;
     await route.continue();
   });
-  await page.goto(live!);
+  await gotoHydrated(page, live!);
   const glyphs = page.locator('#glyphs');
   const search = glyphs.getByRole('searchbox', { name: 'Search glyphs' });
   // Loading data completes after hydration; input must not accept a query that React discards.
@@ -92,7 +93,7 @@ test('Unicode names are searchable and unreachable glyphs cannot be copied', asy
 });
 
 test('shared mu glyph offers separately named Unicode choices', async ({ page }) => {
-  await page.goto(live!);
+  await gotoHydrated(page, live!);
   const glyphs = page.locator('#glyphs');
   await glyphs.getByRole('searchbox', { name: 'Search glyphs' }).fill('mu');
   await expect(glyphs.getByRole('option', { name: 'Greek small letter mu, U+03BC', exact: true })).toBeVisible();

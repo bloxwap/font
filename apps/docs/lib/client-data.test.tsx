@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FONT_VERSION } from './font-version';
-import { TESTER_EVENT, loadFamily, loadGlyphs, loadLanguages, sendToTester, useAsync } from './client-data';
+import { TESTER_EVENT, loadFamily, loadGlyphs, loadLanguages, resetClientDataCache, sendToTester, useAsync } from './client-data';
 
 test('client-data loaders validate, cache valid payloads, and clear cache on failure', async () => {
+  resetClientDataCache();
   const prevFetch = globalThis.fetch;
   let calls = 0;
   try {
@@ -50,12 +51,13 @@ test('client-data loaders validate, cache valid payloads, and clear cache on fai
     assert.equal(await loadGlyphs('bad-fam'), null);
   } finally {
     globalThis.fetch = prevFetch;
+    resetClientDataCache();
   }
 });
 
 test('sendToTester dispatches custom event on home page and navigates elsewhere', () => {
-  const prevDoc = globalThis.document;
-  const prevWin = globalThis.window;
+  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const prevWin = Object.getOwnPropertyDescriptor(globalThis, 'window');
   try {
     const dispatched: CustomEvent[] = [];
     Object.defineProperty(globalThis, 'document', {
@@ -82,8 +84,10 @@ test('sendToTester dispatches custom event on home page and navigates elsewhere'
     sendToTester({ family: 'pixel', text: 'HI', lang: '' });
     assert.match(globalThis.window.location.href, /\?family=pixel&text=HI#tester$/);
   } finally {
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: prevDoc });
-    Object.defineProperty(globalThis, 'window', { configurable: true, value: prevWin });
+    if (prevDoc) Object.defineProperty(globalThis, 'document', prevDoc);
+    else delete (globalThis as Record<string, unknown>).document;
+    if (prevWin) Object.defineProperty(globalThis, 'window', prevWin);
+    else delete (globalThis as Record<string, unknown>).window;
   }
 });
 

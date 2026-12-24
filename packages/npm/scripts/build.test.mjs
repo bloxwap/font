@@ -383,16 +383,14 @@ test('runFaces and CLI entrypoint invoke scripts/faces.py directly', async () =>
       `from pathlib import Path\nPath(${JSON.stringify(marker)}).write_text("ok")\n`,
     );
 
-    // Exercise default python3 resolution in runFaces() with clean system PATH.
+    // Exercise default python3 resolution in runFaces() without overriding system PATH.
     const prevPython = process.env.FONT_PYTHON;
-    const prevPath = process.env.PATH;
     delete process.env.FONT_PYTHON;
-    process.env.PATH = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin';
     try {
       runFaces(pkg);
     } finally {
       if (prevPython !== undefined) process.env.FONT_PYTHON = prevPython;
-      if (prevPath !== undefined) process.env.PATH = prevPath;
+      else delete process.env.FONT_PYTHON;
     }
     assert.equal(await readFile(marker, 'utf8'), 'ok');
 
@@ -402,11 +400,10 @@ test('runFaces and CLI entrypoint invoke scripts/faces.py directly', async () =>
       encoding: 'utf8',
       env: {
         ...process.env,
-        PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin',
         BLOXWAP_NPM_PKG: pkg,
         BLOXWAP_NPM_REPO: repo,
         BLOXWAP_NPM_PUB: pub,
-        FONT_PYTHON: 'python3',
+        FONT_PYTHON: process.env.FONT_PYTHON || 'python3',
       },
     });
     assert.equal(result.status, 0, result.stderr);

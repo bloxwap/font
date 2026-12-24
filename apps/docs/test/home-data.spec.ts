@@ -1,5 +1,6 @@
 import { RELEASE_TAG } from '../lib/release-version';
 import { test, expect } from '@playwright/test';
+import { gotoHydrated } from './helpers';
 
 const live = process.env.DOCS_URL;
 test.skip(!live, 'Set DOCS_URL to verify a served site');
@@ -14,7 +15,7 @@ test('home payload stays below 250 KB and feature details load without resetting
   let release!: () => void;
   const ready = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/data/sans.json', async (route) => { await ready; await route.continue(); });
-  await page.goto(live!, { waitUntil: 'networkidle' });
+  await gotoHydrated(page, live!, { waitUntil: 'networkidle' });
   expect(familyRequests).toEqual([]);
   const zero = page.locator('#tester').getByRole('button', { name: /^zero\b/ });
   // Keyboard focus requests tooltip details, while the feature remains usable during the fetch.
@@ -33,7 +34,7 @@ test('expanding web fonts loads the variable file list and release zip once from
   const data = await response.json();
   let requests = 0;
   await page.route('**/data/sans.json', async (route) => { requests++; await route.continue(); });
-  await page.goto(live!, { waitUntil: 'networkidle' });
+  await gotoHydrated(page, live!, { waitUntil: 'networkidle' });
   expect(requests).toBe(0);
   const details = page.locator('#download .dl-card').first().locator('details');
   await expect(details.locator('a')).toHaveCount(0);
@@ -54,7 +55,7 @@ test('expanding web fonts loads the variable file list and release zip once from
 
 test('missing web-font JSON leaves the download card usable', async ({ page }) => {
   await page.route('**/data/sans.json', (route) => route.fulfill({ status: 404 }));
-  await page.goto(live!);
+  await gotoHydrated(page, live!);
   const card = page.locator('#download .dl-card').first();
   await card.locator('summary').click();
   await expect(card.getByRole('status')).toHaveText('Web font data isn’t available yet.');

@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { gotoHydrated } from './helpers';
 const live = process.env.DOCS_URL;
 test.skip(!live, 'Set DOCS_URL');
 
@@ -6,7 +7,7 @@ test('newer sample wins over delayed character set', async ({page}) => {
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/data/sans.glyphs.json', async route => { await gate; await route.continue(); });
-  await page.goto(live!);
+  await gotoHydrated(page, live!);
   const tester = page.locator('#tester');
   const zero = tester.getByRole('button', {name:/^zero\b/});
   await zero.click(); await expect(zero).toHaveAttribute('aria-pressed','true');
@@ -19,7 +20,7 @@ test('newer sample wins over delayed character set', async ({page}) => {
 });
 
 test('companion selection retains a primary keyboard stop and language stays visible', async ({page}) => {
-  await page.goto(live!);
+  await gotoHydrated(page, live!);
   const tester=page.locator('#tester');
   const zero=tester.getByRole('button',{name:/^zero\b/});await zero.click();await expect(zero).toHaveAttribute('aria-pressed','true');
   await tester.getByRole('combobox',{name:'Tester typeface: companion families'}).selectOption('sans-jp');

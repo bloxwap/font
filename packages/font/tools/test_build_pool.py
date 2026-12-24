@@ -1,7 +1,6 @@
 """Bounded build scheduling regression tests (SIL OFL-1.1)."""
 import itertools
 import threading
-import time
 import unittest
 
 from build_pool import Task, family_priority, run_pool
@@ -15,40 +14,41 @@ class BuildPoolTests(unittest.TestCase):
                 lock = threading.Lock()
                 seq = itertools.count()
                 events = []
+                barrier = threading.Barrier(jobs, timeout=5.0)
 
-                def task(name, children=()):
+                def task(name, children=(), use_barrier=False):
                     def action():
                         with lock:
-                            events.append((next(seq), time.monotonic_ns(), name, "start"))
-                        time.sleep(0.002)
+                            events.append((next(seq), name, "start"))
+                        if use_barrier:
+                            barrier.wait()
                         with lock:
-                            events.append((next(seq), time.monotonic_ns(), name, "end"))
+                            events.append((next(seq), name, "end"))
                         return children
                     return Task(name, 0, action)
 
                 roots = []
-                for family in ("a", "b", "c", "d"):
+                for idx, family in enumerate(("a", "b", "c", "d")):
                     statics = [task(f"{family}-static-{i}") for i in range(4)]
                     instances = task(f"{family}-instances", statics)
                     variable = task(f"{family}-variable", [instances])
-                    roots.append(task(f"{family}-generate", [variable]))
+                    roots.append(task(f"{family}-generate", [variable], use_barrier=idx < jobs))
                 reported = run_pool(roots, jobs)
                 active = maximum = 0
-                times = {}
-                for _order, stamp, name, kind in sorted(events):
+                orders = {}
+                for order, name, kind in sorted(events):
                     active += 1 if kind == "start" else -1
                     maximum = max(maximum, active)
                     self.assertLessEqual(active, jobs)
-                    times[name, kind] = stamp
+                    orders[name, kind] = order
                 self.assertEqual(active, 0)
-                self.assertGreaterEqual(maximum, 1)
-                self.assertLessEqual(maximum, reported)
-                self.assertLessEqual(reported, jobs)
+                self.assertEqual(maximum, jobs)
+                self.assertEqual(reported, jobs)
                 for family in ("a", "b", "c", "d"):
                     for before, after in (("generate", "variable"), ("variable", "instances"),
                                           *(("instances", f"static-{i}") for i in range(4))):
-                        self.assertLess(times[f"{family}-{before}", "end"],
-                                        times[f"{family}-{after}", "start"])
+                        self.assertLess(orders[f"{family}-{before}", "end"],
+                                        orders[f"{family}-{after}", "start"])
 
     def test_longest_family_first(self):
         names = ["pixel", "sans", "sans-arabic", "mono-kr", "sans-jp", "mono-sc"]

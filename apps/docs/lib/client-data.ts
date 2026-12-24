@@ -7,6 +7,11 @@ import type { FamilyData, Glyph, Languages } from './types';
 
 const cache = new Map<string, Promise<unknown>>();
 
+/** Clear cached JSON fetches (for test isolation). */
+export function resetClientDataCache(): void {
+  cache.clear();
+}
+
 function load<T>(path: string): Promise<T | null> {
   if (!cache.has(path)) {
     cache.set(path, fetch(assetUrl(path))

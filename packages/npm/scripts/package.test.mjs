@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
 const nativeRoot = new URL('native/', root);
 const manifest = JSON.parse(await readFile(new URL('manifest.json',root)));
@@ -127,7 +128,7 @@ test('direct native imports resolve only the selected font asset',async()=>{
  const require=createRequire(new URL('package.json',root));
  for(const face of manifest.faces.filter(f=>f.format==='ttf')) {
   const subpath=`@bloxwap/font/native/assets/${face.path.slice('native/'.length)}`;
-  assert.equal(require.resolve(subpath),new URL(face.path,root).pathname);
+  assert.equal(require.resolve(subpath),fileURLToPath(new URL(face.path,root)));
   assert.equal(face.package,'@bloxwap/font');
  }
  const imported=[];

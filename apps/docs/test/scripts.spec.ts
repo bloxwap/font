@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { gotoHydrated } from './helpers';
 
 const live = process.env.DOCS_URL;
 test.skip(!live, 'Set DOCS_URL to verify a served site');
@@ -12,7 +13,7 @@ const scripts = [
 
 for (const script of scripts) {
   test(`${script.name}: real fonts and specimens`, async ({ page, request }) => {
-    await page.goto(new URL(`docs/families/sans-${script.id}/`, live!).href);
+    await gotoHydrated(page, new URL(`docs/families/sans-${script.id}/`, live!).href);
     // A ready family must not fall back to the HIG 'in development' callout (InDevelopment).
     await expect(page.locator('.bw-callout')).toHaveCount(0);
     await expect(page.getByRole('note').filter({ hasText: 'is being drawn' })).toHaveCount(0);

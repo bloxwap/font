@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { gotoHydrated } from './helpers';
 // DOCS_URL=http://localhost:3904/font/ (npm run preview) or the deployed https://bloxwap.github.io/font/
 const live = process.env.DOCS_URL;
 test.skip(!live, 'Set DOCS_URL to verify a served site');
@@ -6,7 +7,7 @@ test.skip(!live, 'Set DOCS_URL to verify a served site');
 test('fonts, tester, glyph browser, languages, search and public resources', async ({ page, request }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(live!);
+  await gotoHydrated(page, live!);
 
   // The site is set in its own fonts, loaded from the generated stylesheet.
   const fonts = await page.evaluate(async () => {
@@ -38,7 +39,7 @@ test('fonts, tester, glyph browser, languages, search and public resources', asy
   await expect(page.locator('.t-text')).toHaveAttribute('lang', /.+/);
 
   // Docs search uses the static index.
-  await page.goto(new URL('docs/', live!).href);
+  await gotoHydrated(page, new URL('docs/', live!).href);
   await page.getByRole('button', { name: /Search/ }).first().click();
   await page.getByRole('combobox').fill('unicode-range');
   await expect(page.getByRole('dialog')).toContainText(/script/i);
