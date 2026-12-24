@@ -23,7 +23,8 @@ export function socialMetadata({ title, description, path, imagePath }: {
   path: string;
   imagePath: string;
 }): Pick<Metadata, 'openGraph' | 'twitter' | 'alternates'> {
-  const absolute = (pathname: string) => new URL(`${basePath}${pathname}`, siteUrl).href;
+  const base = basePath.replace(/\/+$/, '');
+  const absolute = (pathname: string) => new URL(`${base}/${pathname.replace(/^\/+/, '')}`, siteUrl).href;
   const socialTitle = title === 'Bloxwap Font' ? 'Bloxwap Font — Sans, Mono & Pixel typefaces' : `${title} · Bloxwap Font`;
   const image = {
     url: absolute(imagePath),

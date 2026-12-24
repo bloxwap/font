@@ -21,10 +21,13 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
 /** Recommended letter-spacing in em for Bloxwap Sans at `sizePx` and `weight`, rounded to 0.001em. */
 export function bwTracking(sizePx: number, weight = 400): number {
-  const base = BW_TRACKING_FLOOR + BW_TRACKING_AMPLITUDE * Math.exp(BW_TRACKING_DECAY * sizePx);
+  if (!Number.isFinite(sizePx)) return 0;
+  const safeSize = Math.max(0, sizePx);
+  const safeWeight = Number.isFinite(weight) ? weight : BW_TRACKING_EASE_FROM;
+  const base = BW_TRACKING_FLOOR + BW_TRACKING_AMPLITUDE * Math.exp(BW_TRACKING_DECAY * safeSize);
   const value = base > 0
     ? base
-    : base * (1 - BW_TRACKING_EASE_MAX * clamp01((weight - BW_TRACKING_EASE_FROM) / BW_TRACKING_EASE_SPAN));
+    : base * (1 - BW_TRACKING_EASE_MAX * clamp01((safeWeight - BW_TRACKING_EASE_FROM) / BW_TRACKING_EASE_SPAN));
   const rounded = Math.round(value * 1000) / 1000;
   return rounded === 0 ? 0 : rounded;
 }

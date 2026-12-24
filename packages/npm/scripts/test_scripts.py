@@ -140,6 +140,11 @@ class StaticSourcesUnitTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Unsupported static source lock'):
                 static_sources.load_lock(path)
 
+            for raw in ('{}', '[]', 'null', '{corrupt'):
+                path.write_text(raw)
+                with self.assertRaises(RuntimeError):
+                    static_sources.load_lock(path)
+
     def test_lock_sources_success_and_error_paths(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -150,9 +155,10 @@ class StaticSourcesUnitTests(unittest.TestCase):
             downloads.mkdir(parents=True)
             out_lock = base / 'static-sources.json'
 
-            # Invalid tag rejected before touching filesystem.
-            with self.assertRaisesRegex(ValueError, 'Invalid release tag'):
-                static_sources.lock_sources('invalid-tag', downloads=downloads, output=out_lock)
+            # Invalid tag rejected before touching filesystem (including '..' and non-ASCII).
+            for bad_tag in ('invalid-tag', 'v..', 'v0.1..2', 'v0.1α'):
+                with self.assertRaisesRegex(ValueError, 'Invalid release tag'):
+                    static_sources.lock_sources(bad_tag, downloads=downloads, output=out_lock)
 
             # Empty public/fonts directory -> No font families found.
             pub_fonts.mkdir(parents=True)
@@ -274,6 +280,50 @@ class StaticSourcesUnitTests(unittest.TestCase):
                     static_sources.fetch_zip(good_zip_entry, cache=cache)
             self.assertEqual(list((cache / 'v0.3.0').iterdir()), [])
 
+            # Corrupt ZIP bytes and missing OFL.txt/member raise RuntimeError (not BadZipFile/KeyError).
+            bad_bytes = b'not-a-zip'
+            bad_zip_entry = dict(
+                tag='v0.3.0', asset='BloxwapSans.zip',
+                sha256=static_sources.sha256(bad_bytes), files=[],
+            )
+            with patch.object(static_sources, 'urlopen', return_value=BytesIO(bad_bytes)):
+                with self.assertRaisesRegex(RuntimeError, 'Invalid release archive'):
+                    static_sources.fetch_zip(bad_zip_entry, cache=base / 'cache-bad-zip')
+
+            no_ofl_zip = make_zip([(inner, payload)])
+            no_ofl_entry = dict(
+                tag='v0.3.0', asset='BloxwapSans.zip',
+                sha256=static_sources.sha256(no_ofl_zip),
+                files=[dict(path=inner, sha256=static_sources.sha256(payload))],
+            )
+            with patch.object(static_sources, 'REPO', base), \
+                 patch.object(static_sources, 'urlopen', return_value=BytesIO(no_ofl_zip)):
+                with self.assertRaisesRegex(RuntimeError, 'Invalid release archive'):
+                    static_sources.fetch_zip(no_ofl_entry, cache=base / 'cache-no-ofl')
+
+    def test_resolve_sources_rejects_path_traversal_outside_dist(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            secret = base / 'secret.bin'
+            secret.write_bytes(b'SECRET_BYTES')
+            dist = base / 'dist'
+            dist.mkdir()
+            for bad_path in ('../secret.bin', str(secret), 'BloxwapSans/../../secret.bin', 'a\\b.woff2', ''):
+                lock = dict(
+                    schemaVersion=1,
+                    license='OFL-1.1',
+                    families=dict(
+                        BloxwapSans=dict(
+                            tag='v0.4.0',
+                            asset='BloxwapSans.zip',
+                            sha256='0' * 64,
+                            files=[dict(path=bad_path, sha256=static_sources.sha256(b'SECRET_BYTES'))],
+                        ),
+                    ),
+                )
+                with self.assertRaisesRegex(RuntimeError, 'Invalid BloxwapSans static source path'):
+                    static_sources.resolve_sources(['BloxwapSans'], lock=lock, dist=dist)
+
     def test_resolve_sources_verify_vars_and_multifamily_threads(self):
         with TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -352,6 +402,15 @@ class FacesEdgeCaseTests(unittest.TestCase):
             faces.face_path({'format': 'ttf', 'path': 'native/BloxwapSans/BloxwapSans-Regular.ttf'}, custom_native),
             custom_native / 'BloxwapSans/BloxwapSans-Regular.ttf',
         )
+        for bad_face in (
+            {'format': 'woff2', 'path': '../../../../etc/passwd'},
+            {'format': 'woff2', 'path': '/etc/passwd'},
+            {'format': 'ttf', 'path': 'native/../../../../etc/passwd'},
+            {'format': 'ttf', 'path': '/etc/passwd'},
+            {'format': 'ttf', 'path': 'native/'},
+        ):
+            with self.assertRaises(RuntimeError):
+                faces.face_path(bad_face, custom_native)
         with patch.object(faces.fontTools, '__version__', '0.0.0'):
             with self.assertRaisesRegex(RuntimeError, 'fonttools\\[woff,unicode\\]==4\\.66\\.1'):
                 faces.build()

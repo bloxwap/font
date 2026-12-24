@@ -15,6 +15,7 @@ const validFamily = {
   axes: [{ tag: 'wght', name: 'Weight', min: 100, default: 400, max: 900 }],
   features: [{ tag: 'liga', name: 'Standard Ligatures', chars: 'fi', sequences: ['fi'] }],
   instances: [{ name: 'Regular', coords: { wght: 400 } }],
+  locl: [{ otTag: 'ROM', lang: 'ro', script: 'latn' }],
   counts: { glyphs: 10, encoded: 8, features: 1, languages: 1, scripts: 1, instances: 1 },
   coverage: { codepoints: 8, blocks: [], scripts: [] },
   metrics: { upm: 1000, ascender: 800, descender: -200, lineGap: 0, xHeight: 500, capHeight: 700, italicAngle: 0 },
@@ -23,6 +24,7 @@ const validFamily = {
 };
 
 test('rejects non-objects, arrays, and wrong assetVersion', () => {
+  assert.throws(() => validateData(null as unknown as string, { assetVersion: FONT_VERSION }), /Invalid data path/);
   for (const bad of [null, undefined, 'str', [], { assetVersion: 'stale' }]) {
     assert.throws(() => validateData('/data/index.json', bad), /Invalid data/);
   }
@@ -55,6 +57,11 @@ test('validates and rejects glyph payloads across all field constraints', () => 
     { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, alt: [0xdfff] }] },
     { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, v: 'bad' }] },
     { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, v: [{ u: 0xd800 }] }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, d: 12345 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, t: 123 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, f: 123 }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: [{ ...validGlyph, v: [{ u: 0x3bc, d: 99 }] }] },
+    { assetVersion: FONT_VERSION, id: 'sans', glyphs: new Array(1) },
   ];
   for (const data of invalidGlyphPayloads) {
     assert.throws(() => validateData('/data/sans.glyphs.json', data), /Invalid glyph data/);
@@ -87,23 +94,37 @@ test('validates and rejects family JSON payloads', () => {
     { ...validFamily, files: null },
     { ...validFamily, files: { web: 'bad' } },
     { ...validFamily, metrics: null },
-    { ...validFamily, metrics: { upm: 0 } },
+    { ...validFamily, metrics: { ...validFamily.metrics, upm: 0 } },
+    { ...validFamily, metrics: { ...validFamily.metrics, upm: Number.POSITIVE_INFINITY } },
+    { ...validFamily, metrics: { ...validFamily.metrics, upm: '1000' } },
+    { ...validFamily, metrics: { ...validFamily.metrics, upm: true } },
     { ...validFamily, languages: null },
   ];
   for (const data of invalidTopLevel) {
     assert.throws(() => validateData('/data/sans.json', data), /Invalid family:/);
   }
 
+  const sparse = new Array(1);
   const invalidFields = [
     { ...validFamily, axes: [{ tag: 'wght', min: 500, default: 400, max: 900 }] },
     { ...validFamily, axes: [{ tag: 'wght', min: 100, default: 950, max: 900 }] },
     { ...validFamily, features: [{ tag: 'liga', name: 'Ligatures', chars: 'fi', sequences: [123] }] },
     { ...validFamily, instances: 'bad' },
     { ...validFamily, instances: [{ name: 'Regular', coords: { wght: Number.POSITIVE_INFINITY } }] },
+    { ...validFamily, locl: undefined },
+    { ...validFamily, locl: [null] },
+    { ...validFamily, locl: [{ lang: 42 }] },
+    { ...validFamily, metrics: { ...validFamily.metrics, ascender: Number.NaN } },
+    { ...validFamily, metrics: { ...validFamily.metrics, descender: Number.NEGATIVE_INFINITY } },
     { ...validFamily, counts: { glyphs: -1 } },
     { ...validFamily, coverage: { blocks: 'bad', scripts: [] } },
+    { ...validFamily, coverage: { blocks: [null], scripts: [] } },
+    { ...validFamily, coverage: { blocks: sparse, scripts: [] } },
+    { ...validFamily, coverage: { blocks: [], scripts: [null] } },
     { ...validFamily, files: { ...validFamily.files, web: [{ path: '/abs.woff2', name: 'x', bytes: 1 }] } },
     { ...validFamily, files: { ...validFamily.files, web: [{ path: '../escape.woff2', name: 'x', bytes: 1 }] } },
+    { ...validFamily, files: { ...validFamily.files, web: [{ path: '..\\..\\etc\\passwd', name: 'x', bytes: 1 }] } },
+    { ...validFamily, files: { ...validFamily.files, web: [{ path: 'https://evil.com/x.woff2', name: 'x', bytes: 1 }] } },
     { ...validFamily, files: { ...validFamily.files, web: [{ path: 'fonts/a.woff2', name: 'x', bytes: Number.NaN }] } },
   ];
   for (const data of invalidFields) {
@@ -118,8 +139,11 @@ test('validates and rejects family JSON payloads', () => {
 });
 
 test('validates and rejects index.json payloads', () => {
-  const validIndex = { assetVersion: FONT_VERSION, catalog: [], families: [] };
+  const validIndex = { assetVersion: FONT_VERSION, catalog: [{ id: 'sans' }], families: [{ id: 'sans' }] };
   assert.deepEqual(validateData('/data/index.json', validIndex), validIndex);
   assert.throws(() => validateData('/data/index.json', { assetVersion: FONT_VERSION, catalog: null, families: [] }), /Invalid index/);
   assert.throws(() => validateData('/data/index.json', { assetVersion: FONT_VERSION, catalog: [], families: null }), /Invalid index/);
+  assert.throws(() => validateData('/data/index.json', { assetVersion: FONT_VERSION, catalog: [null], families: [] }), /Invalid index/);
+  assert.throws(() => validateData('/data/index.json', { assetVersion: FONT_VERSION, catalog: [], families: [null] }), /Invalid index/);
+  assert.throws(() => validateData('/data/index.json', { assetVersion: FONT_VERSION, catalog: new Array(1), families: [] }), /Invalid index/);
 });

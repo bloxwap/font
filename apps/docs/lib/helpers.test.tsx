@@ -57,6 +57,11 @@ test('families helpers resolve short names, CSS stacks, instance names, and weig
   assert.ok(fontStack('Bloxwap Mono JP', 'mono').startsWith('"Bloxwap Mono JP", "Bloxwap Mono", ui-monospace'));
   assert.ok(fontStack('Bloxwap Pixel', 'pixel').startsWith('"Bloxwap Pixel", "Bloxwap Mono"'));
   assert.ok(fontStack('Bloxwap Display', 'display').includes('ui-rounded'));
+  for (const protoStyle of ['toString', 'constructor', '__proto__', 'valueOf']) {
+    const stack = fontStack('Bloxwap Sans', protoStyle);
+    assert.ok(stack.startsWith('"Bloxwap Sans", ui-rounded'), `${protoStyle}: ${stack}`);
+    assert.ok(!stack.includes('function') && !stack.includes('[object Object]'), `${protoStyle}: ${stack}`);
+  }
 
   assert.equal(instanceName(undefined, 400), 'Regular');
   assert.equal(instanceName([], 700.2), 'Bold');
@@ -114,6 +119,12 @@ test('site, social, number-flow, release-version, and layout.shared helpers retu
   assert.equal(downloadUrl('downloads/BloxwapSans.zip'), `${repository}/releases/download/${RELEASE_TAG}/BloxwapSans.zip`);
   assert.ok(stylesheetHref.includes('/bloxwap-font.css?v='));
 
+  // Lone UTF-16 surrogates are replaced with U+FFFD rather than throwing URIError.
+  assert.ok(fileUrl('fonts/\uD800.woff2').includes('%EF%BF%BD.woff2'));
+  assert.ok(publicUrl('fonts/\uDC00.woff2').includes('%EF%BF%BD.woff2'));
+  assert.ok(downloadUrl('downloads/\uD800.zip').includes('%EF%BF%BD.zip'));
+  assert.ok(fileUrl('fonts/\uD83D\uDE00.woff2').includes('%F0%9F%98%80.woff2'));
+
   assert.deepEqual(socialImageSegments(), ['home.png']);
   assert.deepEqual(socialImageSegments([]), ['docs', 'index.png']);
   assert.deepEqual(socialImageSegments(['families', 'sans']), ['docs', 'families', 'sans.png']);
@@ -123,6 +134,10 @@ test('site, social, number-flow, release-version, and layout.shared helpers retu
   assert.equal(homeMeta.openGraph?.title, 'Bloxwap Font — Sans, Mono & Pixel typefaces');
   const pageMeta = socialMetadata({ title: 'Usage', description: 'CSS usage', path: '/docs/usage/', imagePath: socialImagePath(['usage']) });
   assert.equal(pageMeta.openGraph?.title, 'Usage · Bloxwap Font');
+  const slashMeta = socialMetadata({ title: 'Slash', description: 'D', path: '//', imagePath: '//og/home.png' });
+  assert.ok(String(slashMeta.alternates?.canonical).startsWith(`${siteUrl}/`));
+  const schemeMeta = socialMetadata({ title: 'Evil', description: 'D', path: '//evil.com/x', imagePath: '/og/home.png' });
+  assert.ok(String(schemeMeta.alternates?.canonical).startsWith(`${siteUrl}/`));
 
   const layout = baseOptions();
   assert.equal(layout.githubUrl, repository);

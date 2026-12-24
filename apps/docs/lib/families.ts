@@ -26,7 +26,8 @@ export function familyLanguage(id: string): string | undefined {
 export function fontStack(name: string, style: string): string {
   const base = style === 'mono' ? '"Bloxwap Mono"' : style === 'pixel' ? '"Bloxwap Pixel"' : '"Bloxwap Sans"';
   const own = `"${name}"`;
-  return [own, own === base ? null : base, FALLBACK[style] ?? FALLBACK.sans].filter(Boolean).join(', ');
+  const fallback = Object.hasOwn(FALLBACK, style) ? FALLBACK[style] : FALLBACK.sans;
+  return [own, own === base ? null : base, fallback].filter(Boolean).join(', ');
 }
 
 const DEFAULT_INSTANCES = [

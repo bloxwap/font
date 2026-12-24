@@ -424,6 +424,8 @@ def apply_decor(c: Ctx, tokens):
     bot = None
     gap = DG(g) * 1.1
     for t in tokens:
+        if not isinstance(t, str) or not t:
+            raise ValueError(f"unknown decor {t!r}")
         if t[0] == "a" and t[1:] in DOT_ROWS:
             ay2 = dots(g, t[1:], ax, ay, True)
             top = ay2

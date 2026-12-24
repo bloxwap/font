@@ -186,6 +186,8 @@ def _facts(fid: str, woff2: Path) -> tuple[set[int], tuple[int, int]]:
 
 
 def _block_index(cp: int) -> int:
+    if not isinstance(cp, int) or isinstance(cp, bool) or not (0 <= cp <= 0x10FFFF):
+        raise ValueError(f"code point out of range: {cp!r}")
     return bisect.bisect_right(Blocks.RANGES, cp) - 1
 
 
@@ -290,7 +292,9 @@ def write_css(public: Path = PUBLIC, version: str | None = None) -> str:
             # Later matching faces win for shared characters. Latin therefore
             # supplies common characters unless a script cluster needs its face.
             for name in ["other", "cyrillic", "greek", "latin"]:
-                mine = groups[name]
+                mine = groups.get(name)
+                if not mine:
+                    continue
                 path = subset_path(p, name)
                 if not path.is_file():
                     raise FileNotFoundError(f"{path}: run tools/webfonts.py --subsets first")

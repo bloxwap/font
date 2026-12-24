@@ -18,6 +18,8 @@ GRID = 20
 
 @lru_cache(maxsize=8)
 def _bezier_basis(steps):
+    if not isinstance(steps, int) or isinstance(steps, bool) or steps < 1:
+        raise ValueError(f"steps must be >= 1, got {steps!r}")
     t = np.linspace(0, 1, steps + 1)[1:, None]
     quad = np.hstack(((1 - t) ** 2, 2 * (1 - t) * t, t ** 2))
     cubic = np.hstack(((1 - t) ** 3, 3 * (1 - t) ** 2 * t,

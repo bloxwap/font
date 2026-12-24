@@ -97,5 +97,21 @@ class LanguageCacheTests(unittest.TestCase):
                 self.assertFalse(site_data.CACHE.exists())
 
 
+class CodepointBoundsTests(unittest.TestCase):
+    def test_rejects_negative_and_out_of_range_codepoints(self):
+        for bad in (-1, 0x110000, 2 ** 31):
+            with self.assertRaises(ValueError):
+                site_data.coverage_of({bad: "a"})
+            with self.assertRaises(ValueError):
+                site_data.category_of(bad)
+        for start, end in ((-1, 5), (0, 0x110000), (0, 2 ** 31)):
+            with self.assertRaises(ValueError):
+                site_data._assigned(start, end)
+        self.assertEqual(site_data._assigned(0x42, 0x41), 0)
+        self.assertEqual(site_data.category_of(0x41), "Uppercase")
+        cov = site_data.coverage_of({0x41: "A"})
+        self.assertEqual(cov["blocks"][0]["name"], "Basic Latin")
+
+
 if __name__ == "__main__":
     unittest.main()

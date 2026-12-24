@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import tempfile
 from urllib.request import urlopen
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
@@ -36,15 +36,38 @@ def verify(data, expected, description):
     return data
 
 
+def _valid_tag(tag):
+    return isinstance(tag, str) and '..' not in tag and bool(re.fullmatch(r'v[0-9A-Za-z._-]+', tag))
+
+
+def _safe_relative_path(base, raw_path, description):
+    if not isinstance(raw_path, str) or not raw_path or '\x00' in raw_path or '\\' in raw_path:
+        raise RuntimeError(f'Invalid {description}: {raw_path!r}')
+    rel = Path(raw_path)
+    if rel.is_absolute() or '..' in rel.parts:
+        raise RuntimeError(f'Invalid {description}: {raw_path!r}')
+    base_resolved = Path(base).resolve()
+    target = (base_resolved / rel).resolve()
+    if target == base_resolved or not target.is_relative_to(base_resolved):
+        raise RuntimeError(f'Invalid {description}: {raw_path!r}')
+    return target
+
+
 def load_lock(path=LOCK):
-    lock = json.loads(path.read_text())
-    if lock['schemaVersion'] != 1 or lock['license'] != 'OFL-1.1':
+    try:
+        lock = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        raise RuntimeError(f'Invalid static source lock {path}: {error}') from error
+    if (not isinstance(lock, dict)
+            or lock.get('schemaVersion') != 1
+            or lock.get('license') != 'OFL-1.1'
+            or not isinstance(lock.get('families'), dict)):
         raise RuntimeError(f'Unsupported static source lock: {path}')
     return lock
 
 
 def lock_sources(tag, downloads=DOWNLOADS, output=LOCK):
-    if not re.fullmatch(r'v[\w.-]+', tag):
+    if not _valid_tag(tag):
         raise ValueError(f'Invalid release tag: {tag}')
     families = {}
     for directory in sorted((REPO / 'apps/docs/public/fonts').iterdir()):
@@ -54,19 +77,22 @@ def lock_sources(tag, downloads=DOWNLOADS, output=LOCK):
         asset = f'{family}.zip'
         archive = downloads / asset
         data = archive.read_bytes()
-        with ZipFile(BytesIO(data)) as zipped:
-            if zipped.read(f'{family}/OFL.txt') != (REPO / 'LICENSE').read_bytes():
-                raise RuntimeError(f'{asset} must carry the repository OFL license')
-            paths = sorted(n for n in zipped.namelist()
-                           if n.startswith(f'{family}/woff2/') and n.endswith('.woff2'))
-            variables = list((directory / 'variable').glob('*.woff2'))
-            labels = ['Thin', 'ExtraLight', 'Light', 'Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold', 'Black']
-            expected = {f'{family}/woff2/{family}-' +
-                        (('Italic' if label == 'Regular' else label + 'Italic') if '-Italic' in variable.name else label) + '.woff2'
-                        for variable in variables for label in labels}
-            if not paths or len(paths) != len(set(paths)) or set(paths) != expected:
-                raise RuntimeError(f'Incomplete, unexpected or duplicate static WOFF2 entries in {asset}')
-            files = [dict(path=p, sha256=sha256(zipped.read(p))) for p in paths]
+        try:
+            with ZipFile(BytesIO(data)) as zipped:
+                if zipped.read(f'{family}/OFL.txt') != (REPO / 'LICENSE').read_bytes():
+                    raise RuntimeError(f'{asset} must carry the repository OFL license')
+                paths = sorted(n for n in zipped.namelist()
+                               if n.startswith(f'{family}/woff2/') and n.endswith('.woff2'))
+                variables = list((directory / 'variable').glob('*.woff2'))
+                labels = ['Thin', 'ExtraLight', 'Light', 'Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold', 'Black']
+                expected = {f'{family}/woff2/{family}-' +
+                            (('Italic' if label == 'Regular' else label + 'Italic') if '-Italic' in variable.name else label) + '.woff2'
+                            for variable in variables for label in labels}
+                if not paths or len(paths) != len(set(paths)) or set(paths) != expected:
+                    raise RuntimeError(f'Incomplete, unexpected or duplicate static WOFF2 entries in {asset}')
+                files = [dict(path=p, sha256=sha256(zipped.read(p))) for p in paths]
+        except (BadZipFile, KeyError) as error:
+            raise RuntimeError(f'Invalid release archive {asset}: {error}') from error
         families[family] = dict(tag=tag, asset=asset, sha256=sha256(data), files=files,
                                 variableFiles={p.name: sha256(p.read_bytes()) for p in sorted(variables)})
     if not families:
@@ -79,9 +105,8 @@ def lock_sources(tag, downloads=DOWNLOADS, output=LOCK):
 
 def fetch_zip(entry, cache=None):
     tag, asset = entry['tag'], entry['asset']
-    if (not isinstance(tag, str) or not isinstance(asset, str)
-            or '..' in tag or '..' in asset
-            or not re.fullmatch(r'v[0-9A-Za-z._-]+', tag)
+    if (not _valid_tag(tag) or not isinstance(asset, str)
+            or '..' in asset
             or not re.fullmatch(r'[A-Za-z0-9._-]+\.zip', asset)):
         raise RuntimeError(f'Invalid locked release source: {tag}/{asset}')
     base = Path(cache or os.environ.get('BLOXWAP_STATIC_SOURCES_CACHE',
@@ -106,12 +131,15 @@ def fetch_zip(entry, cache=None):
         except OSError as error:
             raise RuntimeError(f'Cannot fetch {url}: {error}. Provide matching dist WOFF2s or '
                                'run static_sources.py fetch with network access.') from error
-    with ZipFile(BytesIO(data)) as zipped:
-        for file in entry['files']:
-            verify(zipped.read(file['path']), file['sha256'], f"{entry['asset']}:{file['path']}")
-        license_path = f"{Path(entry['asset']).stem}/OFL.txt"
-        if zipped.read(license_path) != (REPO / 'LICENSE').read_bytes():
-            raise RuntimeError(f"{entry['asset']} must carry the repository OFL license")
+    try:
+        with ZipFile(BytesIO(data)) as zipped:
+            for file in entry['files']:
+                verify(zipped.read(file['path']), file['sha256'], f"{entry['asset']}:{file['path']}")
+            license_path = f"{Path(entry['asset']).stem}/OFL.txt"
+            if zipped.read(license_path) != (REPO / 'LICENSE').read_bytes():
+                raise RuntimeError(f"{entry['asset']} must carry the repository OFL license")
+    except (BadZipFile, KeyError) as error:
+        raise RuntimeError(f"Invalid release archive {entry['asset']}: {error}") from error
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
         # Readers never observe a partially downloaded zip.
@@ -141,7 +169,7 @@ def _resolve_family(family, entry, verify_vars, dist, cache):
     archive = None
     out = {}
     for file in entry['files']:
-        local = dist / file['path']
+        local = _safe_relative_path(dist, file['path'], f'{family} static source path')
         if local.is_file():
             verify(local.read_bytes(), file['sha256'], local)
             path, inner = local, None

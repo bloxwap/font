@@ -206,6 +206,8 @@ def _unit(d):
     if isinstance(d, str):
         return {"r": (1, 0), "l": (-1, 0), "u": (0, 1), "d": (0, -1)}[d]
     m = math.hypot(*d)
+    if not math.isfinite(m) or m < 1e-12:
+        raise ValueError(f"zero or non-finite direction vector: {d!r}")
     return (d[0] / m, d[1] / m)
 
 
@@ -438,6 +440,10 @@ def scale_about(sx, sy, ox=0, oy=0):
 def outline(g: G, plan: Plan, key: str):
     """Expand all strokes of `g` into contours in design space."""
     p = g.p
+    if not (math.isfinite(p.W) and math.isfinite(p.H) and p.W > 0 and p.H > 0):
+        raise ValueError(f"invalid pen dimensions: W={p.W!r}, H={p.H!r}")
+    if not math.isfinite(p.slant) or abs(p.slant) >= 90:
+        raise ValueError(f"invalid slant angle: {p.slant!r}")
     ratio = p.W / p.H              # y-stretch that makes the pen circular
     R = p.W / 2
     sk = math.tan(math.radians(p.slant))

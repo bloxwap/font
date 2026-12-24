@@ -38,7 +38,11 @@ def wfactor(g):
 def _dir(a):
     if isinstance(a, (tuple, list)):
         m = math.hypot(*a)
+        if not math.isfinite(m) or m < 1e-12:
+            raise ValueError(f"zero or non-finite direction vector: {a!r}")
         return (a[0] / m, a[1] / m)
+    if not math.isfinite(a):
+        raise ValueError(f"non-finite direction angle: {a!r}")
     r = math.radians(a)
     return (math.cos(r), math.sin(r))
 
@@ -74,6 +78,8 @@ class K:
         rx, ry = g.hw * s, g.hh * s
         self.ax = (x1 - x0 - 2 * rx) / 1000.0
         self.ay = (y1 - y0 - 2 * ry) / 1000.0
+        if not (math.isfinite(self.ax) and math.isfinite(self.ay)) or self.ax <= 0 or self.ay <= 0:
+            raise ValueError(f"degenerate kana box {box!r} for scale {s!r}")
         self.ox, self.oy = x0 + rx, y0 + ry
         # stroke thickness in design units (vertical stroke / horizontal stroke)
         self.t = g.W * s / self.ax
@@ -97,6 +103,8 @@ class K:
         """Smooth stroke through points (x, y, angle[, k]) -- angle in
         degrees (0 = right, 90 = up) or a direction vector; the tangent is
         shared by both segments meeting at a point, so the path is smooth."""
+        if not pts:
+            raise ValueError("K.S requires at least one point")
         x, y = pts[0][0], pts[0][1]
         ws = w if isinstance(w, (list, tuple)) else [w] * len(pts)
         p = self.g.pen(x, y, ws[0])

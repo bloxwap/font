@@ -3,7 +3,10 @@ import type { Glyph } from '@/lib/types';
 
 /** Keep the source characters intact: features change rendering, never clipboard text. */
 export function glyphText(glyph: Glyph): string | null {
-  return glyph.u != null ? String.fromCodePoint(glyph.u) : glyph.t || null;
+  if (glyph.u != null && Number.isInteger(glyph.u) && glyph.u >= 0 && glyph.u <= 0x10ffff && !(glyph.u >= 0xd800 && glyph.u <= 0xdfff)) {
+    return String.fromCodePoint(glyph.u);
+  }
+  return glyph.t || null;
 }
 
 /** Shared outlines can represent different characters; give each scalar its own selection. */
@@ -18,6 +21,7 @@ export function glyphKey(glyph: Glyph): string {
 
 export function glyphLabel(glyph: Glyph): string {
   const name = glyph.d ?? glyph.n;
-  return glyph.u != null ? `${name}, ${hex(glyph.u)}`
+  const code = glyph.u != null ? hex(glyph.u) : '';
+  return code ? `${name}, ${code}`
     : glyph.f ? `${name}, ${glyph.c === 'Ligatures' ? 'ligature' : 'alternate'} via ${glyph.f}` : name;
 }

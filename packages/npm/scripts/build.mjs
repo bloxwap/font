@@ -38,7 +38,7 @@ export const packaged = (file) => file.replace(/\[[A-Za-z,]+\](?=\.)/, '-Variabl
 const SAFE_CSS_SEGMENT = /^[A-Za-z0-9._[\],-]+$/;
 
 export function validateCssAssetSegment(segment, label) {
-  if (!segment || segment.includes('..') || !SAFE_CSS_SEGMENT.test(segment)) {
+  if (typeof segment !== 'string' || !segment || segment === '.' || segment.includes('..') || !SAFE_CSS_SEGMENT.test(segment)) {
     throw new Error(`Invalid CSS asset ${label}: ${JSON.stringify(segment)}`);
   }
   return segment;
@@ -101,7 +101,13 @@ export async function assemblePackage(options = {}) {
     /url\("fonts\/([^/]+)\/variable\/(?:subsets\/)?([^"?]+)(?:\?[^"]*)?"\)/g,
     (_, family, file) => {
       const safeFamily = validateCssAssetSegment(family, 'family');
-      const safeFile = validateCssAssetSegment(packaged(decodeURIComponent(file)), 'filename');
+      let decodedFile;
+      try {
+        decodedFile = decodeURIComponent(file);
+      } catch {
+        throw new Error(`Invalid CSS asset filename: ${JSON.stringify(file)}`);
+      }
+      const safeFile = validateCssAssetSegment(packaged(decodedFile), 'filename');
       return `url("./fonts/${safeFamily}/${safeFile}")`;
     },
   );
@@ -111,11 +117,15 @@ export async function assemblePackage(options = {}) {
   const cssFiles = new Map();
   const groups = new Map();
   for (const face of faces) {
-    const family = /font-family: "([^"]+)"/.exec(face)[1];
-    const ps = /url\("\.\/fonts\/([^/]+)\//.exec(face)[1];
+    const familyMatch = /font-family: "([^"]+)"/.exec(face);
+    if (!familyMatch) throw new Error(`Malformed @font-face rule (missing font-family): ${face}`);
+    const psMatch = /url\("\.\/fonts\/([^/]+)\//.exec(face);
+    if (!psMatch) throw new Error(`Malformed @font-face rule (missing font url): ${face}`);
+    const family = familyMatch[1];
+    const ps = psMatch[1];
     const role = family.includes('Mono') ? 'mono' : family.includes('Pixel') ? 'pixel' : 'sans';
     const suffix = ps.replace(/^Bloxwap(?:Sans|Mono|Pixel)/, '');
-    const script = SCRIPT_BY_SUFFIX[suffix] ?? 'core';
+    const script = Object.hasOwn(SCRIPT_BY_SUFFIX, suffix) ? SCRIPT_BY_SUFFIX[suffix] : 'core';
     // Named companion aliases belong only to their script entry.
     for (const key of [role, `${role}-${script}`]) {
       if (!groups.has(key)) groups.set(key, []);
@@ -128,22 +138,24 @@ export async function assemblePackage(options = {}) {
   // Complete core entry points preserve the original self-hosting option and keep
   // every manifest web face addressable through a CSS export.
   for (const role of ['sans', 'mono', 'pixel']) {
-    const complete = groups.get(`${role}-core`).filter((face) => face.includes('.latin.woff2'))
+    const core = groups.get(`${role}-core`);
+    if (!core?.length) throw new Error(`no ${role} core faces found`);
+    const complete = core.filter((face) => face.includes('.latin.woff2'))
       .map((face) => face.replace('.latin.woff2', '.woff2').replace(/\n  unicode-range: [^;]+;/, ''));
     cssFiles.set(`${role}-full.css`, header(`${role}: complete core fonts`) + complete.join('\n') + '\n');
   }
 
-  const companionWrites = [];
+  const companionFiles = [];
   for (const [style, ps] of [['Sans', 'BloxwapSans'], ['Mono', 'BloxwapMono']]) {
     // The companion faces of "Bloxwap <style>" (their file isn't the core font), renamed so next/font can list them as a fallback.
     const companions = faces
       .filter((f) => f.includes(`font-family: "Bloxwap ${style}";`) && !f.includes(`url("./fonts/${ps}/`))
       .map((f) => f.replace(`font-family: "Bloxwap ${style}";`, `font-family: "Bloxwap ${style} Scripts";`));
     if (!companions.length) throw new Error(`no ${style} companion faces found`);
-    companionWrites.push(syncText(
+    companionFiles.push([
       join(pkg, `${style.toLowerCase()}-scripts.css`),
       header(`"Bloxwap ${style} Scripts": Arabic, Hebrew, Armenian, Georgian and CJK companions for Bloxwap ${style}, each downloaded only when a page uses its script.`) + companions.join('\n') + '\n',
-    ));
+    ]);
   }
 
   const [existingFamilies, existingCss] = await Promise.all([readdir(fontsDir), readdir(cssDir)]);
@@ -185,7 +197,7 @@ export async function assemblePackage(options = {}) {
       site.replace(/^\/\*[\s\S]*?\*\/\n/, header('Every Bloxwap Font family. Companion scripts load only when a page uses them (unicode-range).')),
     ),
     syncFile(join(repo, 'LICENSE'), join(pkg, 'LICENSE')),
-    ...companionWrites,
+    ...companionFiles.map(([dst, content]) => syncText(dst, content)),
   ]);
 
   console.log(`@bloxwap/font: ${faces.length} @font-face rules, ${families.length} families`);

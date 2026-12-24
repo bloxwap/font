@@ -412,6 +412,8 @@ def features_of(font: TTFont, affected: dict[str, set[str]]) -> tuple[list[dict]
 
 
 def category_of(cp: int) -> str:
+    if not isinstance(cp, int) or isinstance(cp, bool) or not (0 <= cp <= 0x10FFFF):
+        raise ValueError(f"code point out of range: {cp!r}")
     if 0xAC00 <= cp <= 0xD7A3:
         return "Hangul syllables"
     if 0x1100 <= cp <= 0x11FF or 0x3130 <= cp <= 0x318F or 0xA960 <= cp <= 0xA97F or 0xD7B0 <= cp <= 0xD7FF:
@@ -659,6 +661,12 @@ def _check_languages(path: Path, checker) -> dict:
 @lru_cache(maxsize=None)
 def _assigned(start: int, end: int) -> int:
     """Number of assigned code points in [start, end] (Unicode data from unicodedata2 if present)."""
+    if (not isinstance(start, int) or isinstance(start, bool)
+            or not isinstance(end, int) or isinstance(end, bool)
+            or not (0 <= start <= 0x10FFFF) or not (0 <= end <= 0x10FFFF)):
+        raise ValueError(f"code point range out of bounds: [{start!r}, {end!r}]")
+    if start > end:
+        return 0
     try:
         import unicodedata2 as ud
     except Exception:  # pragma: no cover
@@ -682,10 +690,13 @@ def coverage_of(cmap: dict[int, str]) -> dict:
     scripts: dict[str, int] = {}
     blocks: dict[int, int] = {}
     for cp in cmap:
+        if not isinstance(cp, int) or isinstance(cp, bool) or not (0 <= cp <= 0x10FFFF):
+            raise ValueError(f"code point out of range: {cp!r}")
         s = script_of(cp)
         scripts[s] = scripts.get(s, 0) + 1
         i = bisect.bisect_right(Blocks.RANGES, cp) - 1
-        blocks[i] = blocks.get(i, 0) + 1
+        if i >= 0:
+            blocks[i] = blocks.get(i, 0) + 1
     block_rows = []
     for i, count in sorted(blocks.items()):
         name = Blocks.VALUES[i]

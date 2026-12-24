@@ -111,7 +111,7 @@ test('packaged renames variable axis brackets and preserves static names', () =>
 
 test('validateCssAssetSegment and assemblePackage reject CSS injection and path traversal', async () => {
   assert.equal(validateCssAssetSegment('BloxwapSans-Variable.woff2', 'filename'), 'BloxwapSans-Variable.woff2');
-  for (const bad of ['', '../escape.woff2', 'a/b.woff2', 'a\\b.woff2', 'foo");body{color:red', 'line\nbreak.woff2']) {
+  for (const bad of ['', '.', null, 123, '../escape.woff2', 'a/b.woff2', 'a\\b.woff2', 'foo");body{color:red', 'line\nbreak.woff2']) {
     assert.throws(() => validateCssAssetSegment(bad, 'filename'), /Invalid CSS asset filename/);
   }
   await withTempFixture(async ({ repo, pkg, pub }) => {
@@ -287,6 +287,90 @@ test('assemblePackage validates @font-face count and required companion scripts'
     await assert.rejects(
       assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
       /no Sans companion faces found/,
+    );
+
+    // Missing Mono companions after valid Sans companions must not leak sans-scripts.css or reject unhandled.
+    const noMonoCompanions = [
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSansArabic/variable/BloxwapSansArabic%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Pixel"; src: url("fonts/BloxwapPixel/variable/subsets/BloxwapPixel%5BROND,wght%5D.latin.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), noMonoCompanions);
+    let unhandled = null;
+    const onUnhandled = (err) => { unhandled = err; };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await assert.rejects(
+        assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+        /no Mono companion faces found/,
+      );
+      await new Promise((r) => setTimeout(r, 30));
+      assert.equal((await readdir(pkg)).includes('sans-scripts.css'), false);
+      await mkdir(join(pkg, 'sans-scripts.css'), { recursive: true });
+      await assert.rejects(
+        assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+        /no Mono companion faces found/,
+      );
+      await new Promise((r) => setTimeout(r, 30));
+      assert.equal(unhandled, null);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      await rm(join(pkg, 'sans-scripts.css'), { recursive: true, force: true });
+    }
+
+    // Object.prototype suffix (e.g. toString) must fall back to core, not create bogus CSS files.
+    const protoSuffix = [
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSanstoString/variable/BloxwapSanstoString%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMonoJP/variable/BloxwapMonoJP%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Pixel"; src: url("fonts/BloxwapPixel/variable/subsets/BloxwapPixel%5BROND,wght%5D.latin.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), protoSuffix);
+    await assemblePackage({ pkg, repo, pub, runFaces: () => {} });
+    const protoCssFiles = await readdir(join(pkg, 'css'));
+    assert.equal(protoCssFiles.some((f) => f.includes('function') || f.includes('toString')), false);
+
+    // Malformed percent-encoding throws a validation Error rather than raw URIError.
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/BloxwapSans%ZZ.woff2") format("woff2"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof URIError) && /Invalid CSS asset filename/.test(err.message),
+    );
+
+    // Malformed @font-face rules and missing core role throw descriptive Errors rather than TypeErrors.
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { src: url("fonts/BloxwapSans/variable/BloxwapSans%5Bwght%5D.woff2") format("woff2"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof TypeError) && /Malformed @font-face rule/.test(err.message),
+    );
+
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: local("Arial"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof TypeError) && /Malformed @font-face rule/.test(err.message),
+    );
+
+    const missingPixelCore = [
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSansArabic/variable/BloxwapSansArabic%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMonoJP/variable/BloxwapMonoJP%5Bwght%5D.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), missingPixelCore);
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof TypeError) && /no pixel core faces found/.test(err.message),
     );
   });
 });

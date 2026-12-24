@@ -58,6 +58,8 @@ def wf(g):
 
 def _unit(x, y):
     m = math.hypot(x, y)
+    if not math.isfinite(m) or m < 1e-12:
+        raise ValueError(f"zero or non-finite direction vector: ({x!r}, {y!r})")
     return (x / m, y / m)
 
 
@@ -223,7 +225,10 @@ def c_b(j):
 def _branch(j, h=None):
     """Where the right leg leaves the left one: lower in tall boxes,
     nearer the apex in wide flat ones (소 속)."""
-    ar = j.bw / (j.bh if h is None else h)
+    denom = j.bh if h is None else h
+    if not math.isfinite(denom) or denom <= 0:
+        return 0.27 if j.bw > 0 else 0.42
+    ar = j.bw / denom
     a = min(1.0, max(0.0, (ar - 0.8) / 0.6))
     return 0.42 - 0.15 * a
 

@@ -372,9 +372,13 @@ def _compose(name, cp, recipe, outs, params):
             o.components.append((mname, -tx + 24, params.cap - ty + 6))
             continue
         if attach == "dotright":
+            if "dotright" not in anchors:
+                return None
             ax, ay = anchors["dotright"]
             pc = outs[mname]
             ink = pc.ink
+            if ink is None:
+                return None
             cxm = (ink[0] + ink[2]) / 2
             cym = (ink[1] + ink[3]) / 2
             dx = ax - cxm

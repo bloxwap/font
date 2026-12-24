@@ -93,6 +93,8 @@ def cubic_split(p0, p1, p2, p3, t):
 
 def cubic_split_n(seg, n):
     """Split a cubic into n pieces of equal parameter length."""
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        raise ValueError(f"n must be >= 1, got {n!r}")
     out = []
     rest = seg
     for i in range(n, 1, -1):
@@ -285,6 +287,15 @@ class Plan:
         return v
 
 
+def _cubic_splits(pts):
+    if not all(math.isfinite(x) and math.isfinite(y) for x, y in pts):
+        raise ValueError(f"non-finite cubic control point: {pts!r}")
+    ang = turning(pts)
+    if not math.isfinite(ang):
+        raise ValueError(f"non-finite cubic turning angle: {pts!r}")
+    return ("cubic", max(1, math.ceil(ang / math.radians(32) - 1e-6)))
+
+
 def _pieces(stroke: Stroke, plan: Plan):
     """Yield (kind, pts, r0f, r1f) pieces with width factors."""
     n = len(stroke.segs)
@@ -295,7 +306,7 @@ def _pieces(stroke: Stroke, plan: Plan):
             plan.get(lambda: ("line",))
             yield ("line", s.pts, w0, w1)
             continue
-        k = plan.get(lambda: ("cubic", max(1, math.ceil(turning(s.pts) / math.radians(32) - 1e-6))))[1]
+        k = plan.get(lambda: _cubic_splits(s.pts))[1]
         parts = cubic_split_n(s.pts, k)
         for j, part in enumerate(parts):
             t0 = j / k

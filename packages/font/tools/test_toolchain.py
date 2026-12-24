@@ -33,3 +33,14 @@ class ToolchainTests(unittest.TestCase):
             self.assertEqual(toolchain.generated_stamp(), "2023-11-14T22:13:20+00:00")
             again = toolchain.generated_stamp()
             self.assertEqual(toolchain.generated_stamp(), again)
+
+    def test_invalid_or_overflowing_source_date_epoch_raises_value_error(self):
+        import site_data
+
+        for bad in ("abc", "999999999999999999999"):
+            with patch.dict(os.environ, {"SOURCE_DATE_EPOCH": bad}):
+                with self.assertRaisesRegex(ValueError, "Invalid SOURCE_DATE_EPOCH"):
+                    toolchain.generated_stamp()
+                with self.assertRaisesRegex(ValueError, "Invalid SOURCE_DATE_EPOCH"):
+                    site_data.generated_stamp()
+

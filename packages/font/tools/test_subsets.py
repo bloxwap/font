@@ -13,12 +13,16 @@ import unittest
 from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.parse import quote, unquote, urlsplit
 from weakref import WeakKeyDictionary
 
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.subset import parse_unicodes
 
+import webfonts
 from webfonts import GROUPS, PUBLIC, SHARED_CODEPOINTS, _faces, core_subsets, subset_path
 
 try:
@@ -289,6 +293,38 @@ class Subsets(unittest.TestCase):
                     with self.subTest(path=path.name, script=name, text=text):
                         self.assertEqual(shape(fonts[name], text, {'wght': 400}, language),
                                          shape(full, text, {'wght': 400}, language))
+
+
+class WebfontsEdgeTests(unittest.TestCase):
+    def test_write_css_handles_sparse_latin_only_subsets(self):
+        with TemporaryDirectory() as tmp:
+            pub = Path(tmp) / 'public'
+            var_dir = pub / 'fonts/BloxwapSans/variable'
+            var_dir.mkdir(parents=True)
+            fb = FontBuilder(1000, isTTF=True)
+            fb.setupGlyphOrder(['.notdef', 'A'])
+            fb.setupCharacterMap({0x41: 'A'})
+            pen = TTGlyphPen(None)
+            pen.moveTo((0, 0)); pen.lineTo((500, 0)); pen.lineTo((500, 700)); pen.closePath()
+            fb.setupGlyf({'.notdef': pen.glyph(), 'A': pen.glyph()})
+            fb.setupHorizontalMetrics({'.notdef': (500, 0), 'A': (600, 0)})
+            fb.setupHorizontalHeader(ascent=800, descent=-200)
+            fb.setupNameTable({'familyName': 'Bloxwap Sans', 'styleName': 'Regular'})
+            fb.setupOS2()
+            fb.setupPost()
+            fb.font.flavor = 'woff2'
+            fb.font.save(var_dir / 'BloxwapSans[wght].woff2')
+            webfonts.write_subsets(pub)
+            version = webfonts.write_css(pub, version='deadbeef00')
+            self.assertEqual(version, 'deadbeef00')
+            css = (pub / 'bloxwap-font.css').read_text(encoding='utf-8')
+            self.assertIn('BloxwapSans%5Bwght%5D.latin.woff2', css)
+
+    def test_block_index_rejects_out_of_range_codepoints(self):
+        for bad in (-1, 0x110000, 2 ** 31, True):
+            with self.assertRaises(ValueError):
+                webfonts._block_index(bad)
+        self.assertGreaterEqual(webfonts._block_index(0x41), 0)
 
 
 if __name__ == '__main__':

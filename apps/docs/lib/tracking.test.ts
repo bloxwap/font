@@ -45,3 +45,13 @@ test('bwTracking is never negative at 12px and below and avoids -0', () => {
   assert.equal(bwTracking(13), 0);
   assert.ok(!Object.is(bwTracking(13), -0));
 });
+
+test('bwTracking handles non-finite and negative boundary inputs without NaN or Infinity', () => {
+  assert.equal(bwTracking(Number.NaN, 400), 0);
+  assert.equal(bwTracking(Number.POSITIVE_INFINITY, 400), 0);
+  assert.equal(bwTracking(Number.NEGATIVE_INFINITY, 400), 0);
+  assert.equal(bwTracking(24, Number.NaN), bwTracking(24, 400));
+  assert.equal(bwTracking(24, Number.POSITIVE_INFINITY), bwTracking(24, 400));
+  const clamped = bwTracking(-5000, 400);
+  assert.ok(Number.isFinite(clamped) && clamped === bwTracking(0, 400));
+});

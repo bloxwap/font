@@ -7,14 +7,22 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml', '.zip': 'application/zip', '.woff': 'font/woff' };
 
 export async function resolveStaticFile(realRoot: string, requestUrl: string, basePath = ''): Promise<{ redirect?: string; file?: string }> {
-  const path = decodeURIComponent(new URL(requestUrl, 'http://localhost').pathname);
-  if (basePath && path === '/') return { redirect: `${basePath}/` };
-  if (basePath && path !== basePath && !path.startsWith(`${basePath}/`)) throw new Error('Not found');
-  let candidate = resolve(realRoot, `.${path.slice(basePath.length) || '/'}`);
+  const normalizedBase = basePath.replace(/\/+$/, '');
+  let path: string;
+  try {
+    path = decodeURIComponent(new URL(requestUrl, 'http://localhost').pathname);
+  } catch {
+    throw new Error('Not found');
+  }
+  if (path.includes('\0')) throw new Error('Not found');
+  if (normalizedBase && path === '/') return { redirect: `${normalizedBase}/` };
+  if (normalizedBase && path !== normalizedBase && !path.startsWith(`${normalizedBase}/`)) throw new Error('Not found');
+  let candidate = resolve(realRoot, `.${path.slice(normalizedBase.length) || '/'}`);
   if (candidate !== realRoot && !candidate.startsWith(realRoot + sep)) throw new Error('Not found');
   if ((await stat(candidate)).isDirectory()) candidate = join(candidate, 'index.html');
   const realFile = await realpath(candidate);
   if (realFile !== realRoot && !realFile.startsWith(realRoot + sep)) throw new Error('Not found');
+  if (!(await stat(realFile)).isFile()) throw new Error('Not found');
   return { file: realFile };
 }
 

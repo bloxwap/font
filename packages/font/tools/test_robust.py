@@ -154,6 +154,11 @@ class RobustTests(unittest.TestCase):
             R.robust_union([square], memo=memo)
             self.assertEqual(union.call_count, 2)
 
+    def test_flatten_path_rejects_non_positive_steps(self):
+        for bad in (-2, -1, 0, True):
+            with self.assertRaises(ValueError):
+                R._flatten_path(pathops.Path(), steps=bad)
+
 
 if __name__ == "__main__":
     unittest.main()

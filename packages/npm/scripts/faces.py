@@ -48,9 +48,24 @@ def metadata(path, font, asset_path=None, **extra):
 
 
 def face_path(face, native_root=NATIVE_ROOT):
+    raw = face['path']
+    if not isinstance(raw, str) or not raw or '\x00' in raw or '\\' in raw:
+        raise RuntimeError(f'Invalid face path: {raw!r}')
     if face['format'] == 'woff2':
-        return ROOT / face['path']
-    return native_root / face['path'].removeprefix('native/')
+        base = ROOT
+        rel = raw
+    else:
+        base = Path(native_root)
+        rel = raw.removeprefix('native/')
+    rel_path = Path(rel)
+    if not rel or rel_path.is_absolute() or '..' in rel_path.parts:
+        raise RuntimeError(f'Invalid face path: {raw!r}')
+    candidate = base / rel_path
+    base_resolved = base.resolve()
+    target_resolved = candidate.resolve()
+    if target_resolved == base_resolved or not target_resolved.is_relative_to(base_resolved):
+        raise RuntimeError(f'Face path escapes root: {raw!r}')
+    return candidate
 
 
 def _write_if_changed(path, data):
