@@ -18,7 +18,6 @@ from ..skeleton import G, GLYPHS, derive, glyph, _transform_stroke
 
 DIAG = 0.92      # diagonals a touch lighter than stems
 KF = 0.56        # figure curve tension: rounder than the Latin 0.58-0.62
-LEAD = 0.84      # width where a bowl rides along a stroke before peeling off (as latin_lower)
 
 
 def circ(path, x, y, u=None, v=None, w=None):

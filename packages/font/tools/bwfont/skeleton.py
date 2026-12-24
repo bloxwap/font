@@ -18,7 +18,7 @@ sitting exactly on the baseline and x-height.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from .geometry import Seg, Stroke, stroke_outline, Plan, Contour, KAPPA
 
@@ -284,9 +284,6 @@ class G:
         r = self.hw * w * scale
         a, b = _span(x0 + r, x1 - r)
         return self.line(a, y, b, y, w, w, caps, scale)
-
-    def hbar(self, x0, x1, cy, w=1.0, caps=("round", "round"), scale=1.0):
-        return self.bar(x0, x1, cy, w, caps, scale)
 
     def dot(self, cx, cy, d=None):
         """Round dot (i-dot, period).  Diameter defaults to ~1.18 stem."""

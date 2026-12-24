@@ -108,8 +108,8 @@ html > body[data-scroll-locked] { margin-right: 0 !important; --removed-body-scr
   --space-2xl: var(--hig-space-xxl); --space-3xl: var(--hig-space-xxxl); --space-4xl: 2.5rem; --space-5xl: var(--hig-space-section); --space-6xl: 4rem;
   --duration-fast: var(--hig-motion-duration-fast); --duration-base: var(--hig-motion-duration-base); --duration-slow: var(--hig-motion-duration-slow);
   --ease-spring: var(--hig-motion-easing-standard); --ease-standard: ease-out;
-  --icon-sm: 12px; --icon-md: 16px;
-  --control-h: var(--hig-control); --control-h-sm: var(--control-target); --control-h-md: var(--control-target);
+  --icon-md: 16px;
+  --control-h: var(--hig-control); --control-h-sm: var(--control-target);
   --card-radius: var(--hig-radius-xl);
   /* Tracking tokens, rounded from the size- and weight-aware curve in lib/tracking.ts (see docs/usage, "Tracking by
      size"). Bloxwap's spacing is tuned for text at every weight, so body/UI needs none; display sizes tighten a little and
@@ -230,14 +230,14 @@ button[data-search-full] kbd {
   padding: 0.1em 0.4em; border-radius: var(--hig-radius-sm); background: var(--muted); font-size: 0.82em;
 }
 /* Selects and text fields: zero-stroke pills at the small control height (sfx's demo input). */
-.home select, .fd-select {
+.home select {
   width: 100%; min-height: var(--control-h-sm); padding: var(--space-xs) var(--space-3xl) var(--space-xs) var(--space-lg); border: 0; border-radius: var(--radius-full); background-color: var(--card);
   color: var(--foreground); appearance: none; -webkit-appearance: none; font: 600 var(--text-sm) var(--f-sans); cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5l3 3 3-3' fill='none' stroke='%23a1a1a1' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right var(--space-md) center;
   transition: background-color var(--duration-fast) var(--ease-spring);
 }
-.home select:disabled, .fd-select:disabled { opacity: 0.5; cursor: not-allowed; }
+.home select:disabled { opacity: 0.5; cursor: not-allowed; }
 input[type='range'].range { -webkit-appearance: none; appearance: none; width: 100%; height: var(--control-target); min-height: var(--control-target); margin: 0; background: transparent; cursor: pointer; --p: 50%; }
 input[type='range'].range::-webkit-slider-runnable-track { height: 4px; border-radius: var(--radius-full); background: linear-gradient(to right, var(--accent) var(--p), var(--muted) var(--p)); }
 input[type='range'].range::-moz-range-track { height: 4px; border-radius: var(--radius-full); background: var(--muted); }
@@ -266,7 +266,7 @@ input[type='range'].range:active::-webkit-slider-thumb { transform: scale(1.15);
 .sel { flex: 0 1 220px; min-width: 0; }
 :where(.card, .t-panel, .t-view, .bw-specimen) :is(select, .search-field input) { background-color: var(--muted); }
 @media (pointer: coarse) {
-  .home select, .fd-select, .search-field input { font-size: var(--hig-type-body-size); }
+  .home select, .search-field input { font-size: var(--hig-type-body-size); }
 }
 
 /* Filter chips: zero-stroke fill pills; pressed is the brand fill. */
@@ -808,7 +808,7 @@ pre.term b { font-weight: 700; }
   button[data-search-full]:hover kbd { background: var(--card); }
   .search-header button:hover { background: var(--hig-border); color: var(--hig-text); }
   .seg button:hover { color: var(--foreground); }
-  .home select:hover, .fd-select:hover { background-color: var(--muted); }
+  .home select:hover { background-color: var(--muted); }
   .search-field input:hover { background: var(--muted); }
   :where(.card, .t-panel, .t-view, .bw-specimen) :is(select:hover, .search-field input:hover) { background-color: color-mix(in oklab, var(--muted) 90%, var(--foreground)); }
   .chip:hover { background: var(--muted); color: var(--foreground); }
@@ -857,7 +857,7 @@ pre.term b { font-weight: 700; }
   input[type='range'].range::-moz-range-thumb { outline: 1px solid CanvasText; outline-offset: 1px; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :is(#nd-nav > div, #nd-nav > .backdrop-blur-lg, #nd-subnav, [data-toc-popover] > header, [data-toc-popover] header, figure.shiki > .absolute, .backdrop-blur-lg, .backdrop-blur-sm, .backdrop-blur-xs, .search-overlay, .bg-fd-overlay, [class*='backdrop-blur']) {
+  :is(#nd-nav > div, #nd-nav > .backdrop-blur-lg, #nd-subnav, [data-toc-popover] > header, [data-toc-popover] header, figure.shiki > .absolute, .backdrop-blur-lg, .backdrop-blur-sm, .backdrop-blur-xs, .bg-fd-overlay, [class*='backdrop-blur']) {
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
   :is(#nd-nav > div, #nd-nav > .backdrop-blur-lg, #nd-subnav, [data-toc-popover] > header, [data-toc-popover] header, .bg-fd-overlay) {

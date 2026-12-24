@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 
 from ..skeleton import G, GLYPHS, derive, glyph, mirror_x, mirror_y
-from .figures import (DIAG, NUM_S, Piece, cap_N, fit_cell, num_ws, oval_quarter, sups_dy,
+from .figures import (DIAG, NUM_S, Piece, cap_N, fit_cell, num_ws,
                       subs_dy, tab, _clear_adv)
 from .latin_upper import KR, c_open, g_round, round_terminal
 
@@ -147,10 +147,6 @@ def bowl_right(g: G, xs, x1, ytop, ybot, w=1.0):
 
 def nary_y(g: G):
     return -120.0, g.cap + 30.0
-
-
-def set_adv(g: G):
-    tab(g)
 
 
 # ---------------------------------------------------------------------------

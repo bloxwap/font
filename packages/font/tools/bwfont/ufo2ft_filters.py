@@ -5,13 +5,9 @@ fontmake ... --keep-overlaps --filter "bwfont.ufo2ft_filters::RobustRemoveOverla
 """
 from __future__ import annotations
 
-import logging
-
 from ufo2ft.filters import BaseFilter
 
 from .robust import robust_union
-
-log = logging.getLogger(__name__)
 
 
 class RobustRemoveOverlapsFilter(BaseFilter):

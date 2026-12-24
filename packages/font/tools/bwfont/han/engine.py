@@ -54,7 +54,6 @@ DECOMP: dict[str, str] = {}
 # (ids_jp*.txt -> LAYERS["jp"]).  Components may also have regional forms
 # named "<name>@jp" (and "<name>@jp.L" etc.), preferred when drawing that region.
 LAYERS: dict[str, dict[str, str]] = {"jp": {}}
-_LAYER = [None]      # active layer while laying out / drawing
 
 
 def comp(name, *paths, solo=None, inner=None, share=None):

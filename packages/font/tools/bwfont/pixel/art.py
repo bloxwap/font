@@ -23,7 +23,6 @@ left between neighbouring cells).
 """
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass, field
 
 from fontTools import agl
@@ -177,13 +176,6 @@ def shift(pix, dx=0, dy=0):
     return {(x + dx * CELL, r + dy) for x, r in pix}
 
 
-def union(*ps):
-    out = set()
-    for p in ps:
-        out |= set(p)
-    return out
-
-
 def derive(name, cps, pix, **kw):
     if isinstance(cps, int):
         cps = [cps]
@@ -202,17 +194,3 @@ def alias(cp, src, dx=0, dy=0):
 
 def char_name(ch):
     return name_for(ord(ch))
-
-
-def rows_of(pix):
-    return sorted({r for _, r in pix})
-
-
-def describe(name):
-    d = REG[name]
-    rs = rows_of(d.pix)
-    xs = sorted({x for x, _ in d.pix})
-    out = []
-    for r in range(max(rs), min(rs) - 1, -1):
-        out.append(f"{r:3d} " + "".join("#" if (x, r) in d.pix else "." for x in range(0, ADV + 1, CELL)))
-    return "\n".join(out)

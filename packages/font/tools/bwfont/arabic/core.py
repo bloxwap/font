@@ -18,8 +18,6 @@ anchors, and marks the glyph fixed.
 """
 from __future__ import annotations
 
-import math
-
 from ..skeleton import G, _transform_stroke, shift
 
 MONO = 600.0
@@ -187,13 +185,6 @@ def dots(g: G, pat, cx, y, above=True, d=None):
         for ox in row:
             g.dot(cx + ox * s, yc, d)
     return y + sg * (d + (len(rows) - 1) * step)
-
-
-def dots_width(g, pat):
-    d = D(g)
-    s = d + DG(g)
-    rows = DOT_ROWS[pat]
-    return d + s * max(max(r) - min(r) for r in rows)
 
 
 # ---------------------------------------------------------------------------

@@ -4,8 +4,6 @@ from __future__ import annotations
 import pathops
 from PIL import Image, ImageChops, ImageDraw
 
-from .geometry import Contour, flatten
-
 
 def union(contours):
     """Remove overlaps (verified; see robust.py)."""

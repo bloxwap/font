@@ -1,8 +1,7 @@
 """Greek letters (Latin look-alikes are aliases from composites.ALIASES)."""
 from __future__ import annotations
 
-from . import art
-from .art import parse, derive_cp, pix_of, char_name, mirror, flip
+from .art import parse, derive_cp, pix_of, char_name, mirror
 
 UPPER = """
 :   Γ     Δ     Θ     Λ     Ξ     Π     Σ     Φ     Ψ     Ω     Ϙ     Ϛ     Ϝ     Ϟ     Ϡ     Ͳ

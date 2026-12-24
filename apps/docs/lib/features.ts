@@ -55,8 +55,8 @@ export function enableKnownFeature(
   return Object.hasOwn(current, tag) ? { ...current, [tag]: true } : current;
 }
 
-/** label = the stylistic set's own name (from the font, or tools/bwfont/features.py SS_NAMES). */
-export function featureDescription(tag: string, name: string, chars: string, label?: string | null): string {
+/** Description for an OpenType feature tag (curated copy, or generated from the stylistic set name and affected chars). */
+export function featureDescription(tag: string, name: string, chars: string): string {
   if (Object.hasOwn(FEATURE_INFO, tag)) return FEATURE_INFO[tag]!.description;
   if (/^(ss|cv)\d\d$/.test(tag)) {
     // The label (e.g. "Single-storey a") is shown as the title, so describe the set and what it touches.

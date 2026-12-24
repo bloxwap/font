@@ -20,7 +20,7 @@ CJK-proper marks use the hanzi pen (han.engine.cjk_weight_factor).
 from __future__ import annotations
 
 from ..han.engine import cjk_weight_factor
-from ..skeleton import GLYPHS, G, glyph, shift, mirror_x, _transform_stroke
+from ..skeleton import GLYPHS, G, glyph, shift, _transform_stroke
 
 PACK = "cjk"
 FAMS = ("sans", "mono")

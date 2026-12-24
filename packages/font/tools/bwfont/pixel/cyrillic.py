@@ -1,8 +1,7 @@
 """Cyrillic letters (look-alikes are aliases from composites.ALIASES)."""
 from __future__ import annotations
 
-from . import art
-from .art import parse, derive_cp, alias, pix_of, char_name, name_for
+from .art import parse, derive_cp, alias, pix_of, char_name
 
 UPPER = """
 :   Б     Г     Д     Ж     З     И     Л     П     У     Ф     Ц     Ч     Ш     Щ     Ъ     Ы     Ь     Э     Ю     Я

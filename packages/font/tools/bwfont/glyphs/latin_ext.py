@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 
-from ..skeleton import glyph, derive, G, mirror_x, mirror_y, shift, scale_about
+from ..skeleton import glyph, derive, G, mirror_x, shift, scale_about
 from . import latin_lower as LL       # noqa: F401  (ensures lowercase is registered)
 from . import latin_upper as LU       # noqa: F401
 from .latin_lower import LEAD, arch, bowl_left, rot180

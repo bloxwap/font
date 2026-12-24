@@ -2,25 +2,18 @@
 from __future__ import annotations
 
 import importlib
-import math
 import pkgutil
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import ufoLib2
-from fontTools.designspaceLib import (AxisDescriptor, AxisLabelDescriptor, DesignSpaceDocument,
-                                      DiscreteAxisDescriptor, InstanceDescriptor, SourceDescriptor,
-                                      VariableFontDescriptor)
 
 from . import composites as comp
 from .families import FAMILIES, Family
-from .geometry import Contour, Plan
+from .geometry import Plan
 from .meta import copyright_notice
 from .skeleton import GLYPHS, G, Params, outline, params_for, skew_point
 from .spacing import autospace, polygons, bbox
-
-VERSION = "1.000"
 
 WEIGHTS = [
     (100, "Thin", 22),

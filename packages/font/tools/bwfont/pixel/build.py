@@ -17,7 +17,7 @@ from ..build import GlyphOut
 from ..features import make_features, glyph_order
 from ..meta import copyright_notice
 from . import art
-from .art import ADV, CELL
+from .art import CELL
 from .compose import compose_all
 from .geom import pixel, italic_dx, ITALIC_ANGLE
 
@@ -211,14 +211,6 @@ def master_style(wn, rond, italic):
     if italic:
         return "Italic" if base == "Regular" else f"{base} Italic"
     return base
-
-
-def master_files():
-    for italic in (False, True):
-        for w, wn, size in WGHT_MASTERS:
-            for rond in ROND_MASTERS:
-                fn = f"{PS}-{wn}{'Italic' if italic else ''}-R{rond}.ufo"
-                yield italic, w, wn, size, rond, fn
 
 
 def generate_pixel(outdir: Path):

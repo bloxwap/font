@@ -16,11 +16,11 @@ import math
 import re
 import unicodedata
 
-from ..skeleton import G, glyph, mirror_x, scale_about
+from ..skeleton import G, glyph, mirror_x
 from ..features import FEATURE_HOOKS
-from ..arabic.core import (AH, D, DESC, DGAP, DIAG, JY, MGAP, MONO, MWF, T, Ctx, apply_decor, dots, finish,
+from ..arabic.core import (AH, D, DIAG, JY, MGAP, MONO, MWF, Ctx, apply_decor, dots, finish,
                            gw, ink_box, mk_dalef, mk_damma, mk_dammatan, mk_fatha, mk_fathatan, mk_hamza,
-                           mk_madda, mk_meem, mk_noon_small, mk_ring, mk_seen_small, mk_shadda, mk_sukun,
+                           mk_madda, mk_meem, mk_noon_small, mk_seen_small, mk_shadda, mk_sukun,
                            mk_tah, mk_v, mk_whamza, mk_yeh_small, move_all, stamp)
 from ..arabic.rasm import RASM, lamalef
 from ..arabic.table import LETTERS

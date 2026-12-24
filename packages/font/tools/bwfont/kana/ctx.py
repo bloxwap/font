@@ -85,9 +85,6 @@ class K:
     def done(self):
         self.g.transform(None)
 
-    def em(self, u, v):
-        return (self.ox + u * self.ax, self.oy + v * self.ay)
-
     def em_cy_design(self):
         """Design-grid v of the ideographic em centre (y = 380)."""
         return (CY - self.oy) / self.ay

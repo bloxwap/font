@@ -87,19 +87,6 @@ def _rev(c):
     return (c[3], c[2], c[1], c[0])
 
 
-def _t_at(c, axis, v):
-    """Parameter where the (monotone) cubic `c` reaches coordinate v."""
-    a, b = 0.0, 1.0
-    up = c[3][axis] > c[0][axis]
-    for _ in range(50):
-        m = (a + b) / 2
-        if (cubic_point(*c, m)[axis] < v) == up:
-            a = m
-        else:
-            b = m
-    return (a + b) / 2
-
-
 def _kstart(c):
     """Curvature of cubic c at its start."""
     d = (c[1][0] - c[0][0], c[1][1] - c[0][1])

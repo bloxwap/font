@@ -1,8 +1,7 @@
 """Currency, math, arrows, geometric shapes and assorted symbols."""
 from __future__ import annotations
 
-from . import art
-from .art import parse, derive_cp, alias, pix_of, char_name, mirror, flip, rot180
+from .art import parse, derive_cp, alias, char_name
 
 CURRENCY = """
 :   €     ₹     ₽     ₺     ₩     ₪     ₫     ₴     ₸     ₦     ₱     ₿     ₡     ₲     ₵     ₼     ₮     ₭     ₣     ₤     ₾     ₧

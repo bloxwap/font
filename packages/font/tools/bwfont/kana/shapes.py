@@ -55,14 +55,6 @@ def loop_tail(k, x, top, bot, lw=None, tail=330, lh=None, tail_y=None):
         (x + tail, ty, -25))
 
 
-def zig(k, x0, y0, x1, y1, x2, y2):
-    """Two corner strokes: x0,y0 -> x1,y1 -> x2,y2."""
-    k.L(x0, y0, x1, y1)
-    k.L(x1, y1, x2, y2, 0.96)
-
-
-
-
 def end_loop(k, xr, yr):
     """ぬ ね: the stroke comes down the right side at xr, curls clockwise
     into a loop at the bottom right and leaves to the lower right."""

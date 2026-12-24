@@ -1,9 +1,7 @@
 """Latin lowercase skeletons."""
 from __future__ import annotations
 
-import math
-
-from ..skeleton import glyph, mirror_x, mirror_y, G
+from ..skeleton import glyph, mirror_x, G
 
 
 def rot180(cx, cy):

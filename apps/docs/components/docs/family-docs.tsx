@@ -5,10 +5,10 @@
 import { CodeBlock, Pre } from 'fumadocs-ui/components/codeblock';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import type { CSSProperties, ReactNode } from 'react';
-import { getCatalog, getCatalogEntry, getFamily, getIndex, getMetas, getReadyFamilies, readPublic, toGlyphFamily } from '@/lib/font-data';
+import { getCatalogEntry, getFamily, getIndex, getMetas, getReadyFamilies, readPublic, toGlyphFamily } from '@/lib/font-data';
 import { fontStack, shortName } from '@/lib/families';
 import { DEFAULT_ON, featureDescription, featureRank, featureSample } from '@/lib/features';
-import { fmtBytes, fmtNum, hex, plural } from '@/lib/format';
+import { fmtBytes, fmtNum, hex } from '@/lib/format';
 import { downloadUrl, fileUrl } from '@/lib/site';
 import type { FamilyData } from '@/lib/types';
 import { GlyphBrowser } from '@/components/home/glyph-browser';
@@ -116,7 +116,7 @@ export function FeatureTable({ id }: { id: string }) {
       const style = (enabled: boolean): CSSProperties => ({ fontFamily: stack, fontFeatureSettings: `"${f.tag}" ${enabled ? 1 : 0}`, ...(f.tag === 'pnum' || f.tag === 'tnum' ? { fontVariantNumeric: 'normal' } : {}) });
       return <tr key={f.tag}>
         <td><code>{f.tag}</code></td>
-        <td><strong>{f.label ?? f.name}</strong><br /><span style={{ color: 'var(--muted-foreground)', fontSize: 14 }}>{featureDescription(f.tag, f.name, f.chars, f.label)}{on ? ' On by default.' : ''}{!f.toggle ? ' Applied automatically.' : ''}</span></td>
+        <td><strong>{f.label ?? f.name}</strong><br /><span style={{ color: 'var(--muted-foreground)', fontSize: 14 }}>{featureDescription(f.tag, f.name, f.chars)}{on ? ' On by default.' : ''}{!f.toggle ? ' Applied automatically.' : ''}</span></td>
         <td>{sample ? <div className="bw-preview" lang={f.tag === 'locl' ? 'ro' : undefined}>
           <span>off</span><span style={style(false)}>{sample}</span>
           <span>on</span><span className="on" style={style(true)}>{sample}</span>
@@ -147,7 +147,7 @@ export function ScriptCoverage({ id, minimum = 8 }: { id: string; minimum?: numb
 }
 
 /** Highlights such as "11,172 Hangul syllables" for a family (empty when it has none). */
-export function scriptHighlights(data: FamilyData): string[] {
+function scriptHighlights(data: FamilyData): string[] {
   const out: string[] = [];
   const block = (name: string) => data.coverage.blocks.find((b) => b.name === name)?.count ?? 0;
   const script = (name: string) => data.coverage.scripts.find((s) => s.script === name)?.count ?? 0;
@@ -225,11 +225,6 @@ export async function CombinedCss({ full }: { full?: boolean }) {
   </CodeBlock>;
 }
 
-/** A code block whose text is generated from the data (paths, versions). */
-export async function GeneratedCode({ lang, code, title }: { lang: string; code: string; title?: string }) {
-  return <ServerCodeBlock lang={lang} code={code} codeblock={{ title, viewportProps: { 'aria-label': `${title ?? `${lang} code`}, horizontally scrollable` } }} />;
-}
-
 /** @font-face rules for one family's variable fonts, with real file names. */
 export async function FontFaceSnippet({ id, base = '/fonts' }: { id: string; base?: string }) {
   const data = getFamily(id);
@@ -296,9 +291,4 @@ export function WebFiles({ id }: { id: string }) {
 export function GlyphBrowserEmbed({ initial = 'sans' }: { initial?: string }) {
   const metas = getMetas();
   return <div className="bw-embed not-prose"><GlyphBrowser families={metas.map(toGlyphFamily)} initial={initial} eyebrow={null} /></div>;
-}
-
-/** Number of families defined (built or not), for prose. */
-export function CatalogCount() {
-  return <>{getCatalog().length}</>;
 }
