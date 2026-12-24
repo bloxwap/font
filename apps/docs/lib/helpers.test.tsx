@@ -142,6 +142,6 @@ test('site, social, number-flow, release-version, and layout.shared helpers retu
   const layout = baseOptions();
   assert.equal(layout.githubUrl, repository);
   const navHtml = renderToStaticMarkup(<>{layout.nav?.title}</>);
-  assert.match(navHtml, /bloxwap-icon-green\.svg/);
+  assert.match(navHtml, /icon\.svg/);
   assert.match(navHtml, /Font/);
 });

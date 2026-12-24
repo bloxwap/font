@@ -11,7 +11,7 @@ import { DEFAULT_ON, featureDescription, featureRank, featureSample } from '@/li
 import { fmtBytes, fmtNum, hex } from '@/lib/format';
 import { downloadUrl, fileUrl } from '@/lib/site';
 import type { FamilyData } from '@/lib/types';
-import { GlyphBrowser } from '@/components/home/glyph-browser';
+import { GlyphBrowserDynamic } from './glyph-browser-dynamic';
 import { FamilySpecimenClient } from './family-specimen';
 import { InDevelopmentCallout } from './in-development';
 import { LazyLanguageSupport } from './lazy-language-support';
@@ -215,9 +215,9 @@ export function FamilyCatalog() {
 /** The generated stylesheet as shipped, with long unicode-range lists shortened for reading. */
 export async function CombinedCss({ full }: { full?: boolean }) {
   const css = readPublic('bloxwap-font.css') ?? '/* bloxwap-font.css has not been generated yet */';
-  const shown = full ? css : css.replace(/(unicode-range: )([^;]{120,});/g, (_m, k: string, v: string) => {
-    const parts = v.split(', ');
-    return `${k}${parts.slice(0, 4).join(', ')}, … /* ${parts.length} ranges */;`;
+  const shown = full ? css : css.replace(/(unicode-range:\s*)([^;}]{120,})/g, (_m, k: string, v: string) => {
+    const parts = v.split(/,\s*/);
+    return `${k}${parts.slice(0, 4).join(', ')}, … /* ${parts.length} ranges */`;
   });
   // Render without per-token Shiki spans (~650 KB HTML/Flight savings for this 550-line generated file).
   return <CodeBlock title="bloxwap-font.css" className="bw-css-file" viewportProps={{ 'aria-label': 'Generated font stylesheet, horizontally scrollable' }}>
@@ -238,7 +238,9 @@ export async function FontFaceSnippet({ id, base = '/fonts' }: { id: string; bas
   font-style: ${/Italic/.test(w.name) ? 'italic' : 'normal'};
   font-display: swap;
 }`).join('\n');
-  return <ServerCodeBlock lang="css" code={rules} codeblock={{ viewportProps: { 'aria-label': `${data.cssFamily} @font-face rules, horizontally scrollable` } }} />;
+  return <ServerCodeBlock lang="css" code={rules} theme="github-dark"
+    transformers={[{ name: 'strip-shiki-bg', pre(node) { delete node.properties.style; } }]}
+    codeblock={{ viewportProps: { 'aria-label': `${data.cssFamily} @font-face rules, horizontally scrollable` } }} />;
 }
 
 /** The OFL text, read from OFL.txt. */
@@ -290,5 +292,5 @@ export function WebFiles({ id }: { id: string }) {
 /** The glyph browser from the home page, embedded in a docs page. */
 export function GlyphBrowserEmbed({ initial = 'sans' }: { initial?: string }) {
   const metas = getMetas();
-  return <div className="bw-embed not-prose"><GlyphBrowser families={metas.map(toGlyphFamily)} initial={initial} eyebrow={null} /></div>;
+  return <div className="bw-embed not-prose"><GlyphBrowserDynamic families={metas.map(toGlyphFamily)} initial={initial} eyebrow={null} /></div>;
 }

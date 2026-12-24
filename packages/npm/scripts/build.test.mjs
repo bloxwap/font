@@ -212,7 +212,7 @@ test('assemblePackage syncs fonts, rewrites CSS exports, prunes stale files, and
     const fontDirs = (await readdir(join(pkg, 'fonts'))).sort();
     assert.deepEqual(fontDirs, ['BloxwapMono', 'BloxwapMonoJP', 'BloxwapPixel', 'BloxwapSans', 'BloxwapSansArabic']);
     const sansFiles = (await readdir(join(pkg, 'fonts/BloxwapSans'))).sort();
-    assert.deepEqual(sansFiles, ['BloxwapSans-Variable.latin.woff2', 'BloxwapSans-Variable.woff2', 'LICENSE']);
+    assert.deepEqual(sansFiles, ['BloxwapSans-Variable.latin.woff2', 'BloxwapSans-Variable.woff2']);
 
     const cssFiles = (await readdir(join(pkg, 'css'))).sort();
     assert.deepEqual(cssFiles, [
@@ -235,11 +235,11 @@ test('assemblePackage syncs fonts, rewrites CSS exports, prunes stale files, and
     assert.ok(mainCss.includes('Every Bloxwap Font family.'));
 
     const sansScripts = await readFile(join(pkg, 'sans-scripts.css'), 'utf8');
-    assert.ok(sansScripts.includes('font-family: "Bloxwap Sans Scripts";'));
+    assert.match(sansScripts, /font-family:\s*"Bloxwap Sans Scripts"/);
     assert.ok(!sansScripts.includes('BloxwapSans/'));
 
     const monoScripts = await readFile(join(pkg, 'mono-scripts.css'), 'utf8');
-    assert.ok(monoScripts.includes('font-family: "Bloxwap Mono Scripts";'));
+    assert.match(monoScripts, /font-family:\s*"Bloxwap Mono Scripts"/);
     assert.ok(monoScripts.includes('BloxwapMonoJP'));
 
     const sansFull = await readFile(join(pkg, 'css/sans-full.css'), 'utf8');

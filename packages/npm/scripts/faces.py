@@ -10,7 +10,8 @@ import json
 import os
 from pathlib import Path
 import fontTools
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, newTable
+from fontTools.ttLib.tables import ttProgram
 from fontTools.unicodedata import script
 from static_sources import read_source, resolve_sources
 
@@ -87,6 +88,44 @@ def web_face(task):
                         **({'subset': path.stem.rsplit('.', 1)[1]} if '.' in path.stem else {}))
 
 
+def _optimize_native_ttf(face):
+    """Strip unused Windows ClearType TT bytecode and post v2.0 glyph names for mobile TTFs.
+    Outlines, cmap, metrics, GSUB, GPOS, and post header flags (including isFixedPitch) stay intact.
+    """
+    for tag in ('fpgm', 'prep', 'cvt ', 'hdmx', 'LTSH', 'VDMX'):
+        if tag in face:
+            del face[tag]
+    if 'glyf' in face:
+        glyf = face['glyf']
+        for glyph_name in glyf.keys():
+            glyph = glyf[glyph_name]
+            if glyph.isComposite():
+                if hasattr(glyph, 'program'):
+                    del glyph.program
+                for comp in glyph.components:
+                    comp.flags &= ~0x0100  # WE_HAVE_INSTRUCTIONS
+            elif glyph.numberOfContours > 0:
+                prog = ttProgram.Program()
+                prog.fromBytecode(b'')
+                glyph.program = prog
+    maxp = face['maxp']
+    if hasattr(maxp, 'maxStorage'):
+        maxp.maxStorage = 0
+        maxp.maxFunctionDefs = 0
+        maxp.maxInstructionDefs = 0
+        maxp.maxStackElements = 0
+        maxp.maxSizeOfInstructions = 0
+    face['head'].flags &= ~0x0014
+    gasp = newTable('gasp')
+    gasp.version = 1
+    gasp.gaspRange = {0xFFFF: 0x000A}
+    face['gasp'] = gasp
+    if 'post' in face:
+        face['post'].formatType = 3.0
+        face['post'].extraNames = []
+        face['post'].mapping = {}
+
+
 def native_face(task):
     web, weight, label, cached, native_root, sources = task
     path = ROOT / web['path']
@@ -118,6 +157,7 @@ def native_face(task):
             face['name'].removeNames(nameID=name_id)
             for platform, encoding, language in [(3, 1, 0x409), (1, 0, 0)]:
                 face['name'].setName(value, name_id, platform, encoding, language)
+        _optimize_native_ttf(face)
         face.flavor = None
         target.parent.mkdir(parents=True, exist_ok=True)
         face.save(target)
@@ -233,7 +273,7 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
             _write_if_changed(family_dir / 'index.d.ts', 'declare const faces: {\n' +
                 ''.join(f'  readonly "{f["registrationName"]}": number;\n' for f in entries) + '};\nexport = faces;\n')
     # Publish the inventory only after every worker and asset map succeeds.
-    _write_if_changed(manifest_path, json.dumps(manifest, indent=2) + '\n')
+    _write_if_changed(manifest_path, json.dumps(manifest, separators=(',', ':')) + '\n')
     print(f'Manifest: {len(faces)} faces, {sum(f["bytes"] for f in faces)} bytes')
     return manifest
 

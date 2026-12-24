@@ -97,7 +97,7 @@ def _write_one_subset(args):
     options = subset.Options()
     options.layout_features = ["*"]
     options.hinting = True
-    options.glyph_names = True
+    options.glyph_names = False
     options.notdef_glyph = True
     options.notdef_outline = True
     options.name_languages = ["*"]
@@ -217,7 +217,7 @@ def _ranges(mine: set[int], others: set[int]) -> list[tuple[int, int]]:
 
 
 def _urange(ranges: list[tuple[int, int]]) -> str:
-    return ", ".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in ranges)
+    return ",".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in ranges)
 
 
 def _url(path: Path, public: Path, version: str) -> str:
@@ -234,18 +234,16 @@ def font_version(public: Path = PUBLIC) -> str:
 
 
 def _face(family: str, url: str, style: str, wght: tuple[int, int], urange: str | None) -> str:
-    lines = [
-        "@font-face {",
-        f'  font-family: "{family}";',
-        f'  src: url("{url}") format("woff2");',
-        f"  font-weight: {wght[0]} {wght[1]};",
-        f"  font-style: {style};",
-        "  font-display: swap;",
+    parts = [
+        f'font-family:"{family}"',
+        f'src:url("{url}") format("woff2")',
+        f"font-weight:{wght[0]} {wght[1]}",
+        f"font-style:{style}",
+        "font-display:swap",
     ]
     if urange:
-        lines.append(f"  unicode-range: {urange};")
-    lines.append("}")
-    return "\n".join(lines)
+        parts.append(f"unicode-range:{urange}")
+    return "@font-face{" + ";".join(parts) + "}"
 
 
 def write_css(public: Path = PUBLIC, version: str | None = None) -> str:

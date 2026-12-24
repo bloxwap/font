@@ -504,6 +504,161 @@ def unicode_description(text: str) -> str:
                      for ch in text)
 
 
+_HANGUL_L = ("g", "gg", "n", "d", "dd", "r", "m", "b", "bb", "s", "ss", "", "j", "jj", "c", "k", "t", "p", "h")
+_HANGUL_V = ("a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "weo", "we", "wi", "yu", "eu", "yi", "i")
+_HANGUL_T = ("", "g", "gg", "gs", "n", "nj", "nh", "d", "l", "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m", "b", "bs", "s", "ss", "ng", "j", "c", "k", "t", "p", "h")
+
+
+def algorithmic_description(cp: int) -> str | None:
+    """Return the exact Unicode Standard §3.12 / CJK name produced by unicode_description(chr(cp)), or None."""
+    if 0xAC00 <= cp <= 0xD7A3:
+        s = cp - 0xAC00
+        return f"Hangul syllable {_HANGUL_L[s // 588]}{_HANGUL_V[(s % 588) // 28]}{_HANGUL_T[s % 28]}"
+    if (0x3400 <= cp <= 0x4DBF or 0x4E00 <= cp <= 0x9FFF
+            or 0x20000 <= cp <= 0x2A6DF or 0x2A700 <= cp <= 0x2B739
+            or 0x2B740 <= cp <= 0x2B81D or 0x2B820 <= cp <= 0x2CEA1
+            or 0x2CEB0 <= cp <= 0x2EBE0 or 0x30000 <= cp <= 0x3134A):
+        return f"Cjk unified ideograph-{cp:04x}"
+    return None
+
+
+def encode_glyphs_payload(fid: str, glyphs: list[dict], asset_version: str) -> dict:
+    """Losslessly pack glyphs into indexed tuples, omitting algorithmic uniXXXX names and CJK/Hangul descriptions."""
+    categories: list[str] = []
+    cat_idx: dict[str, int] = {}
+    scripts: list[str] = []
+    scr_idx: dict[str, int] = {}
+    rows: list[list] = []
+    for g in glyphs:
+        c = g["c"]
+        ci = cat_idx.get(c)
+        if ci is None:
+            ci = len(categories)
+            cat_idx[c] = ci
+            categories.append(c)
+        s = g["s"]
+        si = scr_idx.get(s)
+        if si is None:
+            si = len(scripts)
+            scr_idx[s] = si
+            scripts.append(s)
+        u = g.get("u")
+        n = g["n"]
+        packed_n = "" if (u is not None and n == f"uni{u:04X}") else n
+        d = g.get("d")
+        if u is not None and d is not None and d == algorithmic_description(u):
+            d = None
+        extra: dict = {}
+        if d is not None:
+            extra["d"] = d
+        for key in ("alt", "v", "t", "f"):
+            if key in g:
+                extra[key] = g[key]
+        row: list = [packed_n, u, ci, si, g["a"]]
+        if extra:
+            if len(extra) == 1 and "d" in extra:
+                row.append(extra["d"])
+            else:
+                row.append(extra)
+        rows.append(row)
+    return {
+        "id": fid,
+        "assetVersion": asset_version,
+        "categories": categories,
+        "scripts": scripts,
+        "rows": rows,
+    }
+
+
+def decode_glyphs_payload(payload: dict) -> list[dict]:
+    """Decode either compact rows or legacy glyphs payload into Glyph dicts."""
+    if "glyphs" in payload:
+        return payload["glyphs"]
+    categories = payload["categories"]
+    scripts = payload["scripts"]
+    out: list[dict] = []
+    for row in payload["rows"]:
+        packed_n, u, ci, si, adv = row[:5]
+        n = f"uni{u:04X}" if (packed_n == "" and u is not None) else packed_n
+        entry: dict = {"n": n, "u": u, "c": categories[ci], "s": scripts[si], "a": adv}
+        if len(row) > 5:
+            extra = row[5]
+            if isinstance(extra, str):
+                entry["d"] = extra
+            else:
+                entry.update(extra)
+        if u is not None and "d" not in entry:
+            ad = algorithmic_description(u)
+            if ad is not None:
+                entry["d"] = ad
+        out.append(entry)
+    return out
+
+
+def language_summary(langs: dict) -> dict:
+    """Keep only per-script counts on per-family <id>.json; full rows live once in languages.json."""
+    out: dict = {
+        "count": langs.get("count", 0),
+        "scripts": [{"script": s["script"], "count": s["count"]} for s in langs.get("scripts", [])],
+    }
+    for key in ("skipped", "error"):
+        if key in langs:
+            out[key] = langs[key]
+    return out
+
+
+def encode_languages_payload(languages: dict, asset_version: str) -> dict:
+    """Deduplicate repeated family-ID strings in languages.json via a top-level families index table."""
+    families: list[str] = []
+    fam_idx: dict[str, int] = {}
+
+    def idx_of(fid: str) -> int:
+        idx = fam_idx.get(fid)
+        if idx is None:
+            idx = len(families)
+            fam_idx[fid] = idx
+            families.append(fid)
+        return idx
+
+    scripts_out = []
+    for sc in languages.get("scripts", []):
+        rows = []
+        for row in sc.get("languages", []):
+            encoded = dict(row)
+            if "family" in encoded:
+                encoded["family"] = idx_of(encoded["family"])
+            if "families" in encoded:
+                encoded["families"] = [idx_of(f) for f in encoded["families"]]
+            rows.append(encoded)
+        scripts_out.append({"script": sc["script"], "count": sc["count"], "languages": rows})
+    return {
+        "count": languages.get("count", 0),
+        "families": families,
+        "scripts": scripts_out,
+        "assetVersion": asset_version,
+    }
+
+
+def _existing_languages_by_family(path: Path) -> dict[str, list[dict]]:
+    """Read previously published languages.json into per-family script groups (for --only runs)."""
+    if not path.is_file():
+        return {}
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    fam_table = raw.get("families")
+    by_family: dict[str, dict[str, list[dict]]] = {}
+    for sc in raw.get("scripts", []):
+        script_name = sc["script"]
+        for row in sc.get("languages", []):
+            fids = [fam_table[i] for i in row.get("families", [])] if isinstance(fam_table, list) else row.get("families", [])
+            clean = {k: v for k, v in row.items() if k not in ("family", "families")}
+            for fid in fids:
+                by_family.setdefault(fid, {}).setdefault(script_name, []).append(clean)
+    out: dict[str, list[dict]] = {}
+    for fid, sc_map in by_family.items():
+        out[fid] = [{"script": sc_name, "count": len(rows), "languages": rows} for sc_name, rows in sc_map.items()]
+    return out
+
+
 # --------------------------------------------------------------------------- languages
 
 def prepare_language_cache() -> None:
@@ -732,13 +887,13 @@ def files_of(stem: str) -> dict:
         d = ROOT / "fonts" / stem / fmt
         if not d.is_dir():
             if fmt in previous.get("formats", {}):
-                formats[fmt] = previous["formats"][fmt]
+                prev = previous["formats"][fmt]
+                formats[fmt] = {"count": prev["count"], "bytes": prev["bytes"]}
             continue
         files = sorted(p for p in d.iterdir() if p.is_file() and not p.name.startswith("."))
         formats[fmt] = {
             "count": len(files),
             "bytes": sum(p.stat().st_size for p in files),
-            "files": [{"name": p.name, "bytes": p.stat().st_size} for p in files],
         }
     web = []
     for sub in ("variable",):
@@ -902,13 +1057,20 @@ def totals_of(ids: list[str], in_memory: dict[str, tuple[dict, list[dict]]] | No
     han = 0
     han_family = None
     japanese = None
+    existing_langs = None
     ids = sorted(ids, key=lambda i: _LANG_ORDER.index(i) if i in _LANG_ORDER else len(_LANG_ORDER))
     for fid in ids:
         if in_memory and fid in in_memory:
             meta, glyphs = in_memory[fid]
+            lang_scripts = meta.get("languages", {}).get("scripts", [])
         else:
             meta = json.loads((DATA / f"{fid}.json").read_text(encoding="utf-8"))
-            glyphs = json.loads((DATA / f"{fid}.glyphs.json").read_text(encoding="utf-8"))["glyphs"]
+            glyphs = decode_glyphs_payload(json.loads((DATA / f"{fid}.glyphs.json").read_text(encoding="utf-8")))
+            lang_scripts = meta.get("languages", {}).get("scripts", [])
+            if lang_scripts and "languages" not in lang_scripts[0]:
+                if existing_langs is None:
+                    existing_langs = _existing_languages_by_family(DATA / "languages.json")
+                lang_scripts = existing_langs.get(fid, [])
         fam_han = 0
         fam_kana = 0
         for g in glyphs:
@@ -927,7 +1089,7 @@ def totals_of(ids: list[str], in_memory: dict[str, tuple[dict, list[dict]]] | No
             japanese = fid
         if not fid.endswith("-jp") and fam_han > han:
             han, han_family = fam_han, fid
-        for sc in meta.get("languages", {}).get("scripts", []):
+        for sc in lang_scripts:
             for row in sc.get("languages", []):
                 isos.add(row["iso"])
                 key = f"{sc['script']}:{row['iso']}"
@@ -1009,15 +1171,19 @@ def main(argv=None) -> int:
                 continue
             data["assetVersion"] = asset_version
             glyphs = data.pop("glyphs")
+            full_langs = data["languages"]
+            data["languages"] = language_summary(full_langs)
             out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-            out_glyphs.write_text(json.dumps({"id": fid, "glyphs": glyphs, "assetVersion": asset_version}, ensure_ascii=False, separators=(",", ":")),
-                                  encoding="utf-8")
+            out_glyphs.write_text(
+                json.dumps(encode_glyphs_payload(fid, glyphs, asset_version), ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
             c = data["counts"]
             top = ", ".join(f"{s['count']} {s['script']}" for s in data["coverage"]["scripts"][:4])
             print(f"site_data: {display}: {c['glyphs']} glyphs ({top}), {c['features']} features, "
                   f"{c['languages']} languages in {c['scripts']} scripts -> {rel(out)}")
             built[fid] = summary(data)
-            in_memory[fid] = (data, glyphs)
+            in_memory[fid] = ({**data, "languages": full_langs}, glyphs)
 
     # Families not regenerated this run (--only) keep their previous summaries.
     old: dict = {}
@@ -1040,13 +1206,14 @@ def main(argv=None) -> int:
         "families": [built[fid] for fid in _FAMILY_DEFS if fid in built],
     }
     index["totals"], languages = totals_of([fid for fid in _FAMILY_DEFS if fid in built], in_memory)
-    languages["assetVersion"] = asset_version
     index["assetVersion"] = asset_version
-    (DATA / "languages.json").write_text(json.dumps(languages, ensure_ascii=False, separators=(",", ":")),
-                                         encoding="utf-8")
+    (DATA / "languages.json").write_text(
+        json.dumps(encode_languages_payload(languages, asset_version), ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
     allzip = PUBLIC / "downloads" / "Bloxwap-Fonts.zip"
     index["zip"] = {"path": "downloads/Bloxwap-Fonts.zip", "bytes": allzip.stat().st_size} if allzip.is_file() else old.get("zip")
-    (DATA / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    (DATA / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not index["families"]:
         warn("no families found; the website will show placeholders")
     if args.dev_fonts:

@@ -111,13 +111,13 @@ export async function assemblePackage(options = {}) {
       return `url("./fonts/${safeFamily}/${safeFile}")`;
     },
   );
-  const faces = site.match(/@font-face \{[^}]*\}/g) ?? [];
+  const faces = site.match(/@font-face\s*\{[^}]*\}/g) ?? [];
   if (faces.length < 3) throw new Error(`expected @font-face rules in bloxwap-font.css, found ${faces.length}`);
 
   const cssFiles = new Map();
   const groups = new Map();
   for (const face of faces) {
-    const familyMatch = /font-family: "([^"]+)"/.exec(face);
+    const familyMatch = /font-family:\s*"([^"]+)"/.exec(face);
     if (!familyMatch) throw new Error(`Malformed @font-face rule (missing font-family): ${face}`);
     const psMatch = /url\("\.\/fonts\/([^/]+)\//.exec(face);
     if (!psMatch) throw new Error(`Malformed @font-face rule (missing font url): ${face}`);
@@ -141,16 +141,19 @@ export async function assemblePackage(options = {}) {
     const core = groups.get(`${role}-core`);
     if (!core?.length) throw new Error(`no ${role} core faces found`);
     const complete = core.filter((face) => face.includes('.latin.woff2'))
-      .map((face) => face.replace('.latin.woff2', '.woff2').replace(/\n  unicode-range: [^;]+;/, ''));
+      .map((face) => face
+        .replace('.latin.woff2', '.woff2')
+        .replace(/;?\s*unicode-range:\s*[^;}]+;?/g, (match) => (match.startsWith(';') && match.endsWith(';') ? ';' : '')));
     cssFiles.set(`${role}-full.css`, header(`${role}: complete core fonts`) + complete.join('\n') + '\n');
   }
 
   const companionFiles = [];
   for (const [style, ps] of [['Sans', 'BloxwapSans'], ['Mono', 'BloxwapMono']]) {
     // The companion faces of "Bloxwap <style>" (their file isn't the core font), renamed so next/font can list them as a fallback.
+    const familyRe = new RegExp(`font-family:\\s*"Bloxwap ${style}"`);
     const companions = faces
-      .filter((f) => f.includes(`font-family: "Bloxwap ${style}";`) && !f.includes(`url("./fonts/${ps}/`))
-      .map((f) => f.replace(`font-family: "Bloxwap ${style}";`, `font-family: "Bloxwap ${style} Scripts";`));
+      .filter((f) => familyRe.test(f) && !f.includes(`url("./fonts/${ps}/`))
+      .map((f) => f.replace(familyRe, `font-family:"Bloxwap ${style} Scripts"`));
     if (!companions.length) throw new Error(`no ${style} companion faces found`);
     companionFiles.push([
       join(pkg, `${style.toLowerCase()}-scripts.css`),
@@ -179,7 +182,6 @@ export async function assemblePackage(options = {}) {
           }
         }
       }
-      desired.set('LICENSE', join(repo, 'LICENSE'));
       const existing = await readdir(famDir);
       await Promise.all([
         ...existing

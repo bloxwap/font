@@ -26,6 +26,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bwfont.families import FAMILIES  # noqa: E402
 
 PS = {fid: f.ps for fid, f in FAMILIES.items()}
+# CJK (massive Hangul/Han glyph sets) and bitmap-grid Pixel faces must not receive Latin stem hinting.
+UNHINTED_PS = frozenset(
+    f.ps for f in FAMILIES.values()
+    if f.style == "pixel" or any(p in f.packs for p in ("hangul", "han", "han-jp", "kana"))
+)
 
 
 def fix_common(font: TTFont, hinted=False):
@@ -45,9 +50,12 @@ def fix_common(font: TTFont, hinted=False):
 
 
 def autohint(src: Path, dst: Path) -> bool:
+    if src.stem.split("-", 1)[0] in UNHINTED_PS:
+        return False
     try:
         import ttfautohint
-        ttfautohint.ttfautohint(in_file=str(src), out_file=str(dst), hint_composites=True,
+        # hint_composites=False lets composite glyphs inherit component hints instead of duplicating bytecode.
+        ttfautohint.ttfautohint(in_file=str(src), out_file=str(dst), hint_composites=False,
                                 no_info=True, increase_x_height=0, default_script="latn",
                                 fallback_script="latn")
         return True

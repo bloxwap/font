@@ -43,6 +43,27 @@ SAMPLES = {
     'uk': 'Ще не вмерла України і слава, і воля',
 }
 SHAPERS = WeakKeyDictionary()
+GLYPH_SIGS = WeakKeyDictionary()
+
+
+def _glyph_signature(font, gid):
+    """Canonical outline + metric + variation signature for a GID (independent of post glyph names)."""
+    sigs = GLYPH_SIGS.get(font)
+    if sigs is None:
+        sigs = {}
+        GLYPH_SIGS[font] = sigs
+    sig = sigs.get(gid)
+    if sig is not None:
+        return sig
+    name = font.getGlyphName(gid)
+    hmtx = font['hmtx'][name]
+    glyf = font['glyf']
+    g = glyf[name]
+    coords, end_pts, flags = g.getCoordinates(glyf)
+    gvar = tuple((tuple(sorted(v.axes.items())), tuple(v.coordinates)) for v in font['gvar'].variations.get(name, ())) if 'gvar' in font else ()
+    sig = (hmtx, tuple(coords), tuple(end_pts), tuple(flags), gvar)
+    sigs[gid] = sig
+    return sig
 
 
 def font_runs(text, groups):
@@ -69,7 +90,7 @@ def shape(font, text, location, language, features=None):
         from fontTools.varLib.instancer import instantiateVariableFont
         instance = instantiateVariableFont(font, location, inplace=False)
         cmap = instance.getBestCmap()
-        return [(cmap[ord(c)], instance['hmtx'][cmap[ord(c)]]) for c in text]
+        return [(_glyph_signature(instance, instance.getGlyphID(cmap[ord(c)])), instance['hmtx'][cmap[ord(c)]]) for c in text]
     # HarfBuzz needs an SFNT, not a compressed WOFF2 container.
     shaped = SHAPERS.get(font)
     if shaped is None:
@@ -86,7 +107,7 @@ def shape(font, text, location, language, features=None):
     buffer.guess_segment_properties()
     buffer.language = language
     hb.shape(shaped, buffer, features)
-    return [(font.getGlyphName(info.codepoint), pos.x_advance, pos.y_advance,
+    return [(_glyph_signature(font, info.codepoint), pos.x_advance, pos.y_advance,
              pos.x_offset, pos.y_offset) for info, pos in zip(buffer.glyph_infos, buffer.glyph_positions)]
 
 
@@ -129,20 +150,29 @@ def _check_face_coverage(args):
                      for field in ['xMin', 'yMin', 'xMax', 'yMax', 'unitsPerEm', 'flags']}
         full_extra = {tag: full[tag].compile(full)
                       for tag in ['fpgm', 'prep', 'cvt ', 'gasp', 'STAT', 'avar'] if tag in full}
-        full_glyphs = set(full.getGlyphOrder())
+        full_cmap_map = full.getBestCmap()
         full_hmtx = full['hmtx']
         full_glyf = full['glyf']
         full_gvar = full['gvar'].variations
+        full_sigs = set()
+        for fg in full.getGlyphOrder():
+            coords, end_pts, flags = full_glyf[fg].getCoordinates(full_glyf)
+            bc = full_glyf[fg].program.getBytecode() if hasattr(full_glyf[fg], 'program') else b''
+            gv = tuple((tuple(sorted(v.axes.items())), tuple(v.coordinates)) for v in full_gvar[fg])
+            full_sigs.add((full_hmtx[fg], tuple(coords), tuple(end_pts), tuple(flags), bc, gv))
         seen = set()
         for name, cps in groups.items():
             sub_path = subset_path(path, name)
             with TTFont(sub_path) as font:
                 seen |= cps
-                assert set(font.getBestCmap()) == cps, (path.name, name, 'cmap')
+                sub_cmap = font.getBestCmap()
+                assert set(sub_cmap) == cps, (path.name, name, 'cmap')
                 relative = sub_path.relative_to(PUBLIC).as_posix()
                 assert rules[relative] & full_cmap == cps, (path.name, name, 'unicode-range')
                 assert font['fvar'].compile(font) == full_fvar, (path.name, name, 'fvar')
                 assert font['name'].compile(font) == full_name, (path.name, name, 'name')
+                assert font['post'].formatType == 3.0, (path.name, name, 'post format 3.0')
+                assert font['post'].isFixedPitch == full['post'].isFixedPitch, (path.name, name, 'post isFixedPitch')
                 assert font['head'].created == full['head'].created, (path.name, name, 'created')
                 assert font['head'].modified == full['head'].modified, (path.name, name, 'modified')
                 assert font['OS/2'].fsType == full['OS/2'].fsType, (path.name, name, 'fsType')
@@ -158,18 +188,23 @@ def _check_face_coverage(args):
                 font_hmtx = font['hmtx']
                 font_glyf = font['glyf']
                 font_gvar = font['gvar'].variations
+                # Verify encoded glyphs match the full font's exact glyph for each codepoint.
+                for cp, sub_g in sub_cmap.items():
+                    full_g = full_cmap_map[cp]
+                    assert font_hmtx[sub_g] == full_hmtx[full_g], (path.name, name, hex(cp), 'hmtx')
+                    assert font_glyf[sub_g].getCoordinates(font_glyf) == full_glyf[full_g].getCoordinates(full_glyf), (path.name, name, hex(cp), 'glyf')
+                    if hasattr(full_glyf[full_g], 'program'):
+                        assert (font_glyf[sub_g].program.getBytecode()
+                                == full_glyf[full_g].program.getBytecode()), (path.name, name, hex(cp), 'bytecode')
+                    a = [(v.axes, v.coordinates) for v in font_gvar[sub_g]]
+                    b = [(v.axes, v.coordinates) for v in full_gvar[full_g]]
+                    assert a == b, (path.name, name, hex(cp), 'gvar')
+                # Verify every retained glyph (including unencoded alternates/ligatures) matches full font data.
                 for glyph in font.getGlyphOrder():
-                    assert glyph in full_glyphs, (path.name, name, glyph)
-                    assert font_hmtx[glyph] == full_hmtx[glyph], (path.name, name, glyph, 'hmtx')
-                    a = font_glyf[glyph].getCoordinates(font_glyf)
-                    b = full_glyf[glyph].getCoordinates(full_glyf)
-                    assert a == b, (path.name, name, glyph, 'glyf')
-                    if hasattr(full_glyf[glyph], 'program'):
-                        assert (font_glyf[glyph].program.getBytecode()
-                                == full_glyf[glyph].program.getBytecode()), (path.name, name, glyph, 'bytecode')
-                    a = [(v.axes, v.coordinates) for v in font_gvar[glyph]]
-                    b = [(v.axes, v.coordinates) for v in full_gvar[glyph]]
-                    assert a == b, (path.name, name, glyph, 'gvar')
+                    coords, end_pts, flags = font_glyf[glyph].getCoordinates(font_glyf)
+                    bc = font_glyf[glyph].program.getBytecode() if hasattr(font_glyf[glyph], 'program') else b''
+                    gv = tuple((tuple(sorted(v.axes.items())), tuple(v.coordinates)) for v in font_gvar[glyph])
+                    assert (font_hmtx[glyph], tuple(coords), tuple(end_pts), tuple(flags), bc, gv) in full_sigs, (path.name, name, glyph)
         assert seen == full_cmap, (path.name, 'union cmap')
     return path.name
 
@@ -210,9 +245,9 @@ class Subsets(unittest.TestCase):
     def test_coverage_shared_overlap_and_preserved_font_data(self):
         css = (PUBLIC / 'bloxwap-font.css').read_text()
         rules = {}
-        for face in re.findall(r'@font-face \{[^}]*\}', css):
+        for face in re.findall(r'@font-face\s*\{[^}]*\}', css):
             url = re.search(r'url\("([^\"]+)"\)', face)[1]
-            ranges = re.search(r'unicode-range: ([^;]+);', face)
+            ranges = re.search(r'unicode-range:\s*([^;\}]+)', face)
             if ranges:
                 rules[unquote(urlsplit(url).path)] = set(parse_unicodes(ranges[1]))
         tasks = []

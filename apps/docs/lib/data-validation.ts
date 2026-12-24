@@ -4,6 +4,7 @@ export function validateData(path: string, value: unknown): unknown {
   if (typeof path !== 'string') throw new Error('Invalid data path');
   const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
   const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const nonNegInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
   const optStr = (v: unknown): boolean => v === undefined || typeof v === 'string';
   const denseEvery = (v: unknown, pred: (item: unknown) => boolean): boolean => {
     if (!Array.isArray(v)) return false;
@@ -19,19 +20,49 @@ export function validateData(path: string, value: unknown): unknown {
     && !v.split('/').some((seg) => seg === '' || seg === '.' || seg === '..');
   if (!object(value) || value.assetVersion !== FONT_VERSION) throw new Error(`Invalid data: ${path}`);
   if (path.endsWith('.glyphs.json')) {
-    if (
-      value.id !== path.split('/').pop()?.replace('.glyphs.json', '')
-      || !denseEvery(value.glyphs, (g) =>
+    const validVariant = (v: unknown) => object(v) && scalar(v.u) && optStr(v.d) && optStr(v.c) && optStr(v.s);
+    const validExtra = (e: unknown) =>
+      typeof e === 'string' || (
+        object(e) && optStr(e.d) && optStr(e.t) && optStr(e.f)
+        && (e.alt === undefined || denseEvery(e.alt, scalar))
+        && (e.v === undefined || denseEvery(e.v, validVariant))
+      );
+    if (value.id !== path.split('/').pop()?.replace('.glyphs.json', '')) throw new Error(`Invalid glyph data: ${path}`);
+    if (Array.isArray(value.rows)) {
+      if (
+        !denseEvery(value.categories, (c) => typeof c === 'string')
+        || !denseEvery(value.scripts, (s) => typeof s === 'string')
+        || !denseEvery(value.rows, (r) =>
+          Array.isArray(r) && (r.length === 5 || r.length === 6)
+          && typeof r[0] === 'string'
+          && (r[1] === null || scalar(r[1]))
+          && nonNegInt(r[2]) && r[2] < (value.categories as unknown[]).length
+          && nonNegInt(r[3]) && r[3] < (value.scripts as unknown[]).length
+          && finite(r[4])
+          && (r.length === 5 || validExtra(r[5])))
+      ) throw new Error(`Invalid glyph data: ${path}`);
+    } else if (
+      !denseEvery(value.glyphs, (g) =>
         object(g) && typeof g.n === 'string' && typeof g.c === 'string' && typeof g.s === 'string'
         && finite(g.a) && (g.u === null || scalar(g.u)) && optStr(g.d) && optStr(g.t) && optStr(g.f)
         && (g.alt === undefined || denseEvery(g.alt, scalar))
-        && (g.v === undefined || denseEvery(g.v, (v) => object(v) && scalar(v.u) && optStr(v.d) && optStr(v.c) && optStr(v.s))))
+        && (g.v === undefined || denseEvery(g.v, validVariant)))
     ) throw new Error(`Invalid glyph data: ${path}`);
   } else if (path.endsWith('languages.json')) {
+    const famCount = value.families === undefined ? null : (denseEvery(value.families, (f) => typeof f === 'string') ? (value.families as unknown[]).length : -1);
+    const validFamRef = (v: unknown) =>
+      famCount === null ? optStr(v) : (v === undefined || (nonNegInt(v) && v < famCount));
+    const validFamList = (v: unknown) =>
+      v === undefined || (famCount === null
+        ? denseEvery(v, (f) => typeof f === 'string')
+        : denseEvery(v, (f) => nonNegInt(f) && f < famCount));
     if (
-      !denseEvery(value.scripts, (s) =>
+      famCount === -1
+      || !denseEvery(value.scripts, (s) =>
         object(s) && typeof s.script === 'string'
-        && denseEvery(s.languages, (l) => object(l) && typeof l.iso === 'string' && typeof l.name === 'string'))
+        && denseEvery(s.languages, (l) =>
+          object(l) && typeof l.iso === 'string' && typeof l.name === 'string'
+          && validFamRef(l.family) && validFamList(l.families)))
     ) throw new Error(`Invalid languages: ${path}`);
   } else if (!path.endsWith('index.json')) {
     if (
@@ -53,7 +84,10 @@ export function validateData(path: string, value: unknown): unknown {
       || !denseEvery(value.coverage.scripts, (s) => object(s) && typeof s.script === 'string' && finite(s.count))
       || !denseEvery(value.files.web, (w) => object(w) && safeWebPath(w.path) && typeof w.name === 'string' && finite(w.bytes))
     ) throw new Error(`Invalid family fields: ${path}`);
-    validateData('languages.json', { ...value.languages, assetVersion: FONT_VERSION });
+    if (
+      !finite(value.languages.count) || value.languages.count < 0
+      || !denseEvery(value.languages.scripts, (s) => object(s) && typeof s.script === 'string' && finite(s.count) && s.count >= 0)
+    ) throw new Error(`Invalid languages: ${path}`);
   } else if (
     !denseEvery(value.catalog, (c) => object(c) && typeof c.id === 'string')
     || !denseEvery(value.families, (f) => object(f) && typeof f.id === 'string')

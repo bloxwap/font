@@ -20,7 +20,7 @@ const validFamily = {
   coverage: { codepoints: 8, blocks: [], scripts: [] },
   metrics: { upm: 1000, ascender: 800, descender: -200, lineGap: 0, xHeight: 500, capHeight: 700, italicAngle: 0 },
   files: { formats: {}, web: [{ path: 'fonts/BloxwapSans/variable/BloxwapSans[wght].woff2', name: 'Regular', bytes: 1000, variable: true }], zip: null },
-  languages: { count: 1, scripts: validLanguages.scripts },
+  languages: { count: 1, scripts: [{ script: 'Latin', count: 1 }] },
 };
 
 test('rejects non-objects, arrays, and wrong assetVersion', () => {
@@ -41,7 +41,25 @@ test('validates and rejects glyph payloads across all field constraints', () => 
   };
   assert.deepEqual(validateData('/data/sans.glyphs.json', validPayload), validPayload);
 
+  const validCompactPayload = {
+    assetVersion: FONT_VERSION,
+    id: 'sans',
+    categories: ['Lowercase', 'Hangul syllables'],
+    scripts: ['Latin', 'Hangul'],
+    rows: [
+      ['a', 0x61, 0, 0, 600, 'Latin small letter a'],
+      ['', 0xac00, 1, 1, 920],
+      ['a.ss01', null, 0, 0, 600, { d: 'Latin small letter a', t: 'a', f: 'ss01' }],
+    ],
+  };
+  assert.deepEqual(validateData('/data/sans.glyphs.json', validCompactPayload), validCompactPayload);
+
   const invalidGlyphPayloads = [
+    { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0x61, 9, 0, 600]] },
+    { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0x61, 0, -1, 600]] },
+    { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0xd800, 0, 0, 600]] },
+    { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0x61, 0, 0]] },
+    { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0x61, 0, 0, 600, 123]] },
     { assetVersion: FONT_VERSION, id: 'sans', glyphs: {} },
     { assetVersion: FONT_VERSION, id: 'mono', glyphs: [] },
     { assetVersion: FONT_VERSION, id: 'sans', glyphs: [null] },
@@ -70,6 +88,13 @@ test('validates and rejects glyph payloads across all field constraints', () => 
 
 test('validates and rejects languages.json payloads', () => {
   assert.deepEqual(validateData('/data/languages.json', validLanguages), validLanguages);
+  const indexedLanguages = {
+    assetVersion: FONT_VERSION,
+    count: 1,
+    families: ['sans', 'mono'],
+    scripts: [{ script: 'Latin', count: 1, languages: [{ iso: 'en', name: 'English', family: 0, families: [0, 1] }] }],
+  };
+  assert.deepEqual(validateData('/data/languages.json', indexedLanguages), indexedLanguages);
 
   const invalidLanguages = [
     { assetVersion: FONT_VERSION, scripts: 'bad' },
@@ -78,6 +103,9 @@ test('validates and rejects languages.json payloads', () => {
     { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: 'bad' }] },
     { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 1, name: 'English' }] }] },
     { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 1 }] }] },
+    { assetVersion: FONT_VERSION, families: [123], scripts: [] },
+    { assetVersion: FONT_VERSION, families: ['sans'], scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 'English', family: 5 }] }] },
+    { assetVersion: FONT_VERSION, families: ['sans'], scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 'English', families: [0, 2] }] }] },
   ];
   for (const data of invalidLanguages) {
     assert.throws(() => validateData('/data/languages.json', data), /Invalid languages/);

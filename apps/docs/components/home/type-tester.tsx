@@ -10,7 +10,7 @@ import { DEFAULT_ON, enableKnownFeature, featureRank } from '@/lib/features';
 import { loadFamily, loadGlyphs, useAsync, TESTER_EVENT, type TesterRequest } from '@/lib/client-data';
 import { bwTracking } from '@/lib/tracking';
 import type { FeatureSummary, TesterFamily } from '@/lib/types';
-import { plainPaste } from './pixel-specimen';
+import { plainPaste } from '@/lib/plain-paste';
 
 const SAMPLES: Record<string, string> = {
   pangram: 'Fast fox, quiet charts: 0.25 BTC at $67,421.',
