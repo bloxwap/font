@@ -58,6 +58,13 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
+def combined_italic_rules(css: str, style: str, ps: str) -> list[str]:
+    family_re = re.compile(rf'font-family:\s*"Bloxwap {re.escape(style.title())}"')
+    italic_re = re.compile(r"font-style:\s*italic\b")
+    return [r for r in re.findall(r"@font-face\s*\{([^}]+)\}", css)
+            if family_re.search(r) and ps + "/" in r and italic_re.search(r)]
+
+
 def main():
     css = (PUBLIC / "bloxwap-font.css").read_text()
     checked = 0
@@ -128,9 +135,7 @@ def main():
                     require(len(joined) == 1, f"{fid}: lam-alef ligature failed")
             # Confirm each script is served by its own italic (or upright fallback)
             # when addressed through the combined Sans/Mono family name.
-            rules = [r for r in re.findall(r"@font-face\s*\{([^}]+)\}", css)
-                     if f'font-family: "Bloxwap {style.title()}";' in r
-                     and fam.ps + "/" in r and "font-style: italic;" in r]
+            rules = combined_italic_rules(css, style, fam.ps)
             require(len(rules) == 1, f"{fid}: missing combined italic rule")
             require(("-Italic" in rules[0]) == fam.italic, f"{fid}: wrong combined italic face")
             if fam.italic:
