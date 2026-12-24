@@ -144,7 +144,7 @@ def native_face(task):
             and all(cached.get(key) == value for key, value in provenance.items())
             and target.is_file() and cached['sha256'] == digest(target)):
         return cached
-    with TTFont(BytesIO(read_source(static_source)), recalcTimestamp=False, recalcBBoxes=False) as face:
+    with TTFont(BytesIO(read_source(static_source)), recalcTimestamp=False, recalcBBoxes=False, lazy=True) as face:
         if 'fvar' in face or face.sfntVersion != '\x00\x01\x00\x00':
             raise RuntimeError(f'Expected pinned static TrueType source: {static_source}')
         source_weight = face['OS/2'].usWeightClass
@@ -160,7 +160,8 @@ def native_face(task):
         _optimize_native_ttf(face)
         face.flavor = None
         target.parent.mkdir(parents=True, exist_ok=True)
-        face.save(target)
+        with open(target, 'wb') as out:
+            face.save(out)
         location = {tag: axis['default'] for tag, axis in web['axes'].items()}
         location['wght'] = weight
         return metadata(target, face, asset_path=asset_path, format='ttf', **provenance,
@@ -216,9 +217,11 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
     web_misses = [(i, t) for i, (t, hit) in enumerate(zip(web_tasks, web_hits)) if hit is None]
     web_faces = list(web_hits)
     executor = None
+    pool_size = 0
     try:
         if web_misses:
-            executor = ProcessPoolExecutor(max_workers=min(max_workers, len(web_misses)))
+            pool_size = min(max_workers, len(web_misses))
+            executor = ProcessPoolExecutor(max_workers=pool_size)
             for (i, _), result in zip(web_misses, executor.map(web_face, [t for _, t in web_misses])):
                 web_faces[i] = result
         tasks = []
@@ -235,11 +238,20 @@ def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT 
         native_misses = [(i, t) for i, (t, hit) in enumerate(zip(tasks, native_hits)) if hit is None]
         native_faces = list(native_hits)
         if native_misses:
-            if executor is None or (workers is None and len(native_misses) > len(web_misses)):
+            needed = min(max_workers, len(native_misses))
+            if executor is None or needed > pool_size:
                 if executor is not None:
                     executor.shutdown(wait=True)
-                executor = ProcessPoolExecutor(max_workers=min(max_workers, len(native_misses)))
-            for (i, _), result in zip(native_misses, executor.map(native_face, [t for _, t in native_misses])):
+                pool_size = needed
+                executor = ProcessPoolExecutor(max_workers=pool_size)
+            # Schedule largest source archives first (LPT) so CJK faces start immediately;
+            # results are placed by original index i to preserve serial manifest order.
+            scheduled = sorted(
+                native_misses,
+                key=lambda item: (item[1][0]['bytes'], item[0]),
+                reverse=True,
+            )
+            for (i, _), result in zip(scheduled, executor.map(native_face, [t for _, t in scheduled])):
                 native_faces[i] = result
     finally:
         if executor is not None:

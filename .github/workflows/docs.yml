@@ -4,20 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "README.md"
       - "apps/docs/**"
       - "scripts/**"
-      - "packages/font/README.md"
-      - ".github/workflows/docs.yml"
-      - "package.json"
-      - "bun.lock"
-      - "bunfig.toml"
-  pull_request:
-    paths:
-      - "README.md"
-      - "apps/docs/**"
-      - "scripts/**"
-      - "packages/font/README.md"
       - ".github/workflows/docs.yml"
       - "package.json"
       - "bun.lock"
@@ -27,13 +15,12 @@ on:
 permissions: {}
 
 concurrency:
-  group: docs-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   security:
-    # Release scan, parallel with build. Skipped on PRs.
-    if: github.event_name != 'pull_request'
+    # Release scan, parallel with build.
     uses: bloxwap/.github/.github/workflows/security-scan.yml@c5218cfdc6193c34372bf94d48c9a89c0e75c9c9 # v1.2.0
     permissions:
       contents: read
@@ -67,12 +54,11 @@ jobs:
       - name: Build static docs site
         run: bun run docs:build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        if: github.event_name != 'pull_request'
         with:
           path: apps/docs/out
 
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main'
     needs: [build, security]
     runs-on: ubuntu-24.04
     permissions:
