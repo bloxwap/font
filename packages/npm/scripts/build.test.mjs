@@ -330,3 +330,23 @@ test('runFaces and CLI entrypoint invoke scripts/faces.py directly', async () =>
     assert.equal(await readFile(marker, 'utf8'), 'ok');
   });
 });
+
+test('CI workflows and scripts contain no unverified curl-pipe-sh execution', async () => {
+  const githubDir = fileURLToPath(new URL('../../../.github', import.meta.url));
+  const walk = async (dir) => {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    const files = [];
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) files.push(...await walk(full));
+      else if (entry.isFile()) files.push(full);
+    }
+    return files;
+  };
+  const files = await walk(githubDir);
+  assert.ok(files.length > 0, 'expected workflow files under .github/');
+  for (const file of files) {
+    const content = await readFile(file, 'utf8');
+    assert.doesNotMatch(content, /\bcurl\b[^\n|]*\|\s*(?:ba)?sh\b/, `unverified curl | sh in ${file}`);
+  }
+});

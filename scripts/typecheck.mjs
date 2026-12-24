@@ -1,15 +1,22 @@
 #!/usr/bin/env node
 // Type-checks the current app with tsrs (Rust port of the TypeScript 7 checker) where it ships a
-// native binary: macOS arm64 and Linux x64/arm64. Windows and Intel Mac have no tsrs build, so
-// this falls back to the regular `typescript` package (`tsc`). Force the fallback with
-// TYPECHECK=tsc. Extra arguments are passed through. `typescript` stays installed either way
-// because `next build` and typescript-eslint need it.
+// native binary: macOS, Linux, and Windows on arm64/x64. Unsupported platforms fall back to the
+// regular `typescript` package (`tsc`). Force the fallback with TYPECHECK=tsc. Extra arguments are
+// passed through. `typescript` stays installed either way because `next build` and
+// typescript-eslint need it.
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 
 const require = createRequire(join(process.cwd(), 'package.json'));
-const TSRS_PLATFORMS = new Set(['darwin-arm64', 'linux-x64', 'linux-arm64']);
+const TSRS_PLATFORMS = new Set([
+  'darwin-arm64',
+  'darwin-x64',
+  'linux-x64',
+  'linux-arm64',
+  'win32-x64',
+  'win32-arm64',
+]);
 
 function bin(pkg, name) {
   const manifest = require.resolve(`${pkg}/package.json`);
@@ -19,12 +26,10 @@ function bin(pkg, name) {
 
 const args = ['--noEmit', ...process.argv.slice(2)];
 const wantTsrs = process.env.TYPECHECK !== 'tsc' && TSRS_PLATFORMS.has(`${process.platform}-${process.arch}`);
-let tool = 'tsc';
 let entry;
 if (wantTsrs) {
   try {
     entry = bin('tsrs', 'tsrs');
-    tool = 'tsrs';
   } catch {
     if (process.env.CI && TSRS_PLATFORMS.has(`${process.platform}-${process.arch}`)) {
       console.error('typecheck: tsrs is not installed; CI will not fall back to tsc on this platform');

@@ -5,9 +5,6 @@ import math
 
 from ..skeleton import glyph, mirror_x, mirror_y, G
 
-JOIN = 0.52      # legacy taper width where strokes started on a stem (kept for importers;
-                 # new drawing rides the stem instead: see LEAD, arch(), bowl_left())
-
 
 def rot180(cx, cy):
     return lambda p: (2 * cx - p[0], 2 * cy - p[1])

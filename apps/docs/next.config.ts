@@ -12,10 +12,10 @@ const config: NextConfig = {
   // HIG 0.2 is one package. Next compiles its subpath exports (tokens, React, CSS).
   transpilePackages: ['@bloxwap/hig'],
   experimental: {
-    optimizePackageImports: ['@bloxwap/hig', 'lucide-react'],
+    optimizePackageImports: ['@bloxwap/hig'],
   },
-  // Type checking runs before `next build` via scripts/typecheck.mjs (tsrs, with a tsc fallback on
-  // platforms tsrs has no binary for), so Next's built-in TypeScript 6 pass is skipped.
+  // Type checking runs before `next build` via scripts/typecheck.mjs (tsrs on supported
+  // architectures, with a tsc fallback otherwise), so Next's built-in TypeScript 6 pass is skipped.
   typescript: { ignoreBuildErrors: true },
   // Resolve dependencies from the workspace root (bun workspaces); the font build lives in
   // packages/font and writes its web fonts and data into public/.

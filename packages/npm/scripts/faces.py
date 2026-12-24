@@ -94,11 +94,8 @@ def native_face(task):
         if 'fvar' in face or face.sfntVersion != '\x00\x01\x00\x00':
             raise RuntimeError(f'Expected pinned static TrueType source: {static_source}')
         source_weight = face['OS/2'].usWeightClass
-        # v0.1.2 statics still store the stem-interpolated class (ExtraLight 177,
-        # Bold 713). Write the named tier so the native TTF matches CSS. New
-        # builds already carry that tier; assigning it again leaves those bytes
-        # unchanged. Do not drop this until every locked zip is on the tier.
-        face['OS/2'].usWeightClass = weight
+        if source_weight != weight:
+            raise RuntimeError(f'Expected named usWeightClass {weight}, got {source_weight}: {static_source}')
         # A distinct family for each face works with Expo registration and bare RN on both OSes.
         # Request only this family; do not ask the native renderer to synthesize fontWeight/style.
         for name_id, value in {1: name, 2: 'Regular', 3: f'{VERSION};{name}', 4: name,

@@ -3,7 +3,7 @@ plus the ss08 disambiguation l."""
 from __future__ import annotations
 
 from ..skeleton import glyph, G, shift, mirror_x
-from .latin_upper import JOIN, DIAG, KR, bowl_r, diag_x, bar_y, w_D, w_H, w_J, w_O, w_T  # noqa: F401
+from .latin_upper import DIAG, KR, bowl_r, diag_x, bar_y, w_D, w_H, w_J, w_O, w_T
 from .latin_lower import LEAD, EPS, bowl_left, loop
 
 

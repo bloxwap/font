@@ -18,7 +18,6 @@ from __future__ import annotations
 from ..geometry import cubic_point, cubic_split
 from ..skeleton import glyph, G, soften, CIRCLE_K, SQUARENESS
 
-JOIN = 0.52      # width factor where a curve merges into a stem
 DIAG = 0.92      # width factor of diagonals
 KR = 0.6         # tension of capital rounds
 C_TOP = 0.81     # height (fraction) of the upper C / G terminal (lower: 1 - C_TOP)
@@ -168,40 +167,28 @@ def round_terminal(side_x, side_y, ext_y, term_x, term_y, k=KR):
     return ce, c
 
 
-def c_open(g: G, x0, x1, y0, y1, t_top=None, t_bot=None, k=KR, xt=None, xb=None,
-           dir_top=(0.36, -1), dir_bot=(0.34, 1), arc=True):
-    """Open round (C).  Terminals at fractions of the height.
-    arc=True (default): the terminals are cut from the oval itself
-    (`round_terminal`), so the curve is unbroken into each end.  arc=False:
-    the old construction with explicit terminal directions dir_top/dir_bot.
-    t_top / t_bot default to 0.81 / 0.19 (arc) or 0.77 / 0.23 (old)."""
+def c_open(g: G, x0, x1, y0, y1, t_top=None, t_bot=None, k=KR, xt=None, xb=None):
+    """Open round (C).  Terminals are cut from the oval itself (`round_terminal`)
+    at fractions of the height (defaulting to C_TOP / 1 - C_TOP), so the curve
+    runs unbroken into each end."""
     if t_top is None:
-        t_top = C_TOP if arc else 0.77
+        t_top = C_TOP
     if t_bot is None:
-        t_bot = 1 - C_TOP if arc else 0.23
-    cx = (x0 + x1) / 2
+        t_bot = 1 - C_TOP
     left = x0 + g.hw
     cy = (y0 + y1) / 2
     h = y1 - y0
     xt = (x1 - g.hw - 4) if xt is None else xt
     xb = (x1 - g.hw - 2) if xb is None else xb
     yt, yb = y1 - g.hh, y0 + g.hh
-    if arc:
-        ct, top = round_terminal(left, cy, yt, xt, y0 + h * t_top, k)
-        cb, bot = round_terminal(left, cy, yb, xb, y0 + h * t_bot, k)
-        bot = _rev(bot)
-        (g.pen(*top[0])
-            .c(top[1], top[2], top[3])
-            .h(left, cy, k=k)
-            .v(cb, yb, k=k)
-            .c(bot[1], bot[2], bot[3])
-            .end())
-        return
-    (g.pen(xt, y0 + h * t_top)
-        .to(cx + 8, yt, (-dir_top[0], -dir_top[1]), "l", k=0.62)
+    _, top = round_terminal(left, cy, yt, xt, y0 + h * t_top, k)
+    cb, bot = round_terminal(left, cy, yb, xb, y0 + h * t_bot, k)
+    bot = _rev(bot)
+    (g.pen(*top[0])
+        .c(top[1], top[2], top[3])
         .h(left, cy, k=k)
-        .v(cx + 8, yb, k=k)
-        .to(xb, y0 + h * t_bot, "r", dir_bot, k=0.62)
+        .v(cb, yb, k=k)
+        .c(bot[1], bot[2], bot[3])
         .end())
 
 

@@ -94,7 +94,7 @@ Builder helpers (outer = *ink* coordinates, inset automatically):
    short straight run (width `LEAD`), then peels away tangentially (`arch()`, `r`), so
    the counter has no lump or square corner. Where a loop turns into a stem keep the
    corner radius above the pen radius at every weight (scale it with `g.hw`); straight
-   runs must be > 0 in every master (or 0 in all). `JOIN` (0.52) is legacy.
+   runs must be > 0 in every master (or 0 in all).
 4. Diagonals use width factor ~0.92 so they don't look heavier than stems.
 5. Curves are smooth and round, Nunito-like. Write tensions on the usual scale
    (k 0.58–0.62); `soften()` in `skeleton.py` pulls everything above a circular

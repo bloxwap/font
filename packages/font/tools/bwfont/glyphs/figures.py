@@ -16,7 +16,6 @@ import math
 
 from ..skeleton import G, GLYPHS, derive, glyph, _transform_stroke
 
-JOIN = 0.52      # bowls / arches emerging from stems
 DIAG = 0.92      # diagonals a touch lighter than stems
 KF = 0.56        # figure curve tension: rounder than the Latin 0.58-0.62
 LEAD = 0.84      # width where a bowl rides along a stroke before peeling off (as latin_lower)

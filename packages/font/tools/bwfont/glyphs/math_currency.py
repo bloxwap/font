@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 
 from ..skeleton import G, GLYPHS, derive, glyph, mirror_x, mirror_y
-from .figures import (DIAG, JOIN, NUM_S, Piece, cap_N, fit_cell, num_ws, oval_quarter, sups_dy,
+from .figures import (DIAG, NUM_S, Piece, cap_N, fit_cell, num_ws, oval_quarter, sups_dy,
                       subs_dy, tab, _clear_adv)
 from .latin_upper import KR, c_open, g_round, round_terminal
 
@@ -107,11 +107,11 @@ def chevron(g: G, x0, x1, cy, half, left=True, w=DIAG):
     g.line(ex, cy - half + hy, vx, cy, w)
 
 
-def c_shape(g: G, x0, x1, y0, y1, t_top=None, t_bot=None, w=1.0):
+def c_shape(g: G, x0, x1, y0, y1, t_top=None, t_bot=None):
     """Open round (C / c), terminals at fractions of the height.  Drawn as the
     capitals' oval-cut C (`c_open`): each terminal is a piece of the oval
     itself, so the curve runs on unbroken into the round caps (no kink where
-    the terminal leaves the bowl).  `w` is kept for compatibility (full pen)."""
+    the terminal leaves the bowl)."""
     c_open(g, x0, x1, y0, y1, t_top, t_bot)
 
 

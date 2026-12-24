@@ -6,7 +6,6 @@ import math
 from ..skeleton import glyph, G, mirror_x, mirror_y
 
 DIAG = 0.92          # diagonal width factor
-JOIN = 0.52          # bowl-from-stem join width
 TOP, BOT = 760, -170  # enclosure span (parens, brackets, slashes, bars)
 CASE_DY = 88         # x-height centre -> cap-height centre (dashes, guillemets, bullets)
 ENC_DY = 64          # raise of .case enclosures
