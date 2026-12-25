@@ -34,7 +34,7 @@
 npm install @bloxwap/font
 ```
 
-The package includes variable web fonts, Next.js loaders, and static native TTFs. Download desktop fonts and static web formats from the [latest release](https://github.com/bloxwap/font/releases/latest).
+The package includes variable web fonts, Next.js loaders, and static native TTFs. Download desktop fonts and static web formats from the [font binary release (`v0.4.0`)](https://github.com/bloxwap/font/releases/tag/v0.4.0).
 
 ## Release status
 
@@ -116,6 +116,7 @@ bun run fonts:build     # build every family and the website assets
 bun run docs:check      # type-check the documentation
 bun run build           # assemble the @bloxwap/font package and manifest
 bun run test            # verify the @bloxwap/font package and manifest
+(cd apps/docs && bun run test:unit)  # run documentation unit tests
 bun run dev             # start the local docs site and type tester
 ```
 

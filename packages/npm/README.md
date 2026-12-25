@@ -34,7 +34,7 @@
 npm install @bloxwap/font
 ```
 
-Install only `@bloxwap/font` for web, Next.js, Expo, and React Native. All 17 families and every script companion are included in one package. Desktop formats (OTF and TTF) and static web formats are available from the [latest GitHub release](https://github.com/bloxwap/font/releases/latest).
+Install only `@bloxwap/font` for web, Next.js, Expo, and React Native. All 17 families and every script companion are included in one package. Desktop formats (OTF and TTF) and static web formats are available from the [font binary release (`v0.4.0`)](https://github.com/bloxwap/font/releases/tag/v0.4.0).
 
 ## Release status
 
@@ -98,7 +98,7 @@ const japanese = require('@bloxwap/font/native/assets/BloxwapSansJP/BloxwapSansJ
 
 Register only selected TTFs before rendering and use their exact keys as `fontFamily` with no `fontWeight` or `fontStyle` override. A direct entry such as `@bloxwap/font/native/assets/BloxwapSans/BloxwapSans-SemiBold.ttf` bundles only that face; a complete typed Metro asset map such as `@bloxwap/font/native/BloxwapSans` (e.g., `faces['BloxwapSans-SemiBold']`) references every weight and italic in that family. Prefer direct asset entries for strict bundle budgets.
 
-The package installs the complete catalog; selective imports limit the application bundle, not npm's install size, and JavaScript tree shaking does not remove glyphs from font binaries. Native TTFs decode hash-pinned static WOFF2s without changing glyphs or hinting; OS/2 registration weights normalize to named tiers, with `sourceWeight` retained. Static Pixel uses `ROND` 50, and all nine weights plus available italics are included. Physical native rendering still requires host/device validation. See [Cross-platform typography](https://bloxwap.github.io/font/docs/cross-platform/) for Next.js and Expo recipes, locale selection, scaling, licensing, and limitations.
+The package installs the complete catalog; selective imports limit the application bundle, not npm's install size, and JavaScript tree shaking does not remove glyphs from font binaries. Native TTFs decode hash-pinned static WOFF2s while preserving glyph outlines, metrics, `cmap`, and `GSUB`/`GPOS` shaping features, stripping mobile-unused TrueType hinting bytecode/tables and `post` v2.0 glyph names for smaller bundles; each source is verified to match its named `OS/2.usWeightClass` tier, with `sourceWeight` recorded in the manifest. Static Pixel uses `ROND` 50, and all nine weights plus available italics are included. Physical native rendering still requires host/device validation. See [Cross-platform typography](https://bloxwap.github.io/font/docs/cross-platform/) for Next.js and Expo recipes, locale selection, scaling, licensing, and limitations.
 
 ### Tracking
 

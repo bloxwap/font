@@ -6,7 +6,7 @@ Install from npm: `npm install @bloxwap/font` (`import '@bloxwap/font/css'`, Nex
 
 Use on the web (hosted): `<link rel="stylesheet" href="https://bloxwap.github.io/font/bloxwap-font.css">` then `font-family: "Bloxwap Sans"`, `"Bloxwap Mono"` or `"Bloxwap Pixel"`.
 
-Download: [Bloxwap-Fonts.zip](https://github.com/bloxwap/font/releases/latest/download/Bloxwap-Fonts.zip) (core Sans, Mono and Pixel families in desktop and web formats); companion families ship in per-family zips on the [latest release](https://github.com/bloxwap/font/releases/latest).
+Download: [Bloxwap-Fonts.zip](https://github.com/bloxwap/font/releases/download/v0.4.0/Bloxwap-Fonts.zip) (core Sans, Mono and Pixel families in desktop and web formats); companion families ship in per-family zips on the [v0.4.0 release](https://github.com/bloxwap/font/releases/tag/v0.4.0).
 
 ## Docs
 
