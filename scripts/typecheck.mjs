@@ -21,7 +21,11 @@ const TSRS_PLATFORMS = new Set([
 function bin(pkg, name) {
   const manifest = require.resolve(`${pkg}/package.json`);
   const { bin } = require(manifest);
-  return join(dirname(manifest), typeof bin === 'string' ? bin : bin[name]);
+  const rel = typeof bin === 'string' ? bin : bin?.[name];
+  if (typeof rel !== 'string' || !rel) {
+    throw new Error(`typecheck: package ${pkg} has no "${name}" binary`);
+  }
+  return join(dirname(manifest), rel);
 }
 
 const args = ['--noEmit', ...process.argv.slice(2)];

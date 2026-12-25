@@ -4,18 +4,39 @@
  * in the fonts that ship with it.
  */
 import { validateData } from './data-validation';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve, sep } from 'node:path';
 import { coverageHighlights } from './coverage';
 import type { CatalogEntry, FamilyData, FamilyMeta, FamilyOption, FeatureSummary, FontIndex, GlyphFamily, LanguageFamily, TesterFamily, WeightInstance } from './types';
 
-const DATA = join(process.cwd(), 'public', 'data');
+function resolvePublicDir(): string {
+  const cwdPublic = join(process.cwd(), 'public');
+  if (existsSync(join(cwdPublic, 'data'))) return cwdPublic;
+  const workspacePublic = join(process.cwd(), 'apps', 'docs', 'public');
+  if (existsSync(join(workspacePublic, 'data'))) return workspacePublic;
+  return cwdPublic;
+}
+
+const PUBLIC_DIR = resolvePublicDir();
+const DATA = join(PUBLIC_DIR, 'data');
 const cache = new Map<string, unknown>();
+
+function containedFile(dir: string, name: string): string | null {
+  if (!name || name.includes('\0')) return null;
+  const root = resolve(dir);
+  const target = resolve(root, name);
+  if (!target.startsWith(root + sep)) return null;
+  try {
+    return statSync(target).isFile() ? target : null;
+  } catch {
+    return null;
+  }
+}
 
 function readJson<T>(name: string): T | null {
   if (cache.has(name)) return cache.get(name) as T | null;
-  const path = join(DATA, name);
-  const value = existsSync(path) ? (validateData(name, JSON.parse(readFileSync(path, 'utf8'))) as T) : null;
+  const path = containedFile(DATA, name);
+  const value = path ? (validateData(name, JSON.parse(readFileSync(path, 'utf8'))) as T) : null;
   cache.set(name, value);
   return value;
 }
@@ -128,8 +149,8 @@ const publicCache = new Map<string, string | null>();
 /** Read a file from public/ (OFL.txt, bloxwap-font.css) at build time. */
 export function readPublic(name: string): string | null {
   if (publicCache.has(name)) return publicCache.get(name)!;
-  const path = join(process.cwd(), 'public', name);
-  const value = existsSync(path) ? readFileSync(path, 'utf8') : null;
+  const path = containedFile(PUBLIC_DIR, name);
+  const value = path ? readFileSync(path, 'utf8') : null;
   publicCache.set(name, value);
   return value;
 }

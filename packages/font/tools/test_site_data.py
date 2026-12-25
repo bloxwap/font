@@ -99,7 +99,7 @@ class LanguageCacheTests(unittest.TestCase):
 
 class CodepointBoundsTests(unittest.TestCase):
     def test_rejects_negative_and_out_of_range_codepoints(self):
-        for bad in (-1, 0x110000, 2 ** 31):
+        for bad in (-1, 0xD800, 0xDFFF, 0x110000, 2 ** 31):
             with self.assertRaises(ValueError):
                 site_data.coverage_of({bad: "a"})
             with self.assertRaises(ValueError):
@@ -135,6 +135,16 @@ class CodepointBoundsTests(unittest.TestCase):
         self.assertEqual(enc["families"], ["sans", "mono"])
         self.assertEqual(enc["scripts"][0]["languages"][0]["family"], 0)
         self.assertEqual(enc["scripts"][0]["languages"][0]["families"], [0, 1])
+
+        for bad_payload in (
+            {"rows": [], "categories": [], "scripts": [], "glyphs": []},
+            {"rows": [["a", 0x61, 9, 0, 500]], "categories": ["L"], "scripts": ["Lat"]},
+            {"rows": [["a", 0x61, -1, 0, 500]], "categories": ["L"], "scripts": ["Lat"]},
+            {"rows": [["a", 0xD800, 0, 0, 500]], "categories": ["L"], "scripts": ["Lat"]},
+            {"rows": [["a", 0x61]], "categories": ["L"], "scripts": ["Lat"]},
+        ):
+            with self.assertRaises(ValueError):
+                site_data.decode_glyphs_payload(bad_payload)
 
 
 if __name__ == "__main__":

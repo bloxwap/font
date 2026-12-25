@@ -34,6 +34,8 @@ class CheckScriptsCssTests(unittest.TestCase):
         arm = combined_italic_rules(formatted, "sans", "BloxwapSansArmenian")
         self.assertEqual(len(arm), 1)
         self.assertIn("-Italic", arm[0])
+        commented = "/* " + minified + " */"
+        self.assertEqual(combined_italic_rules(commented, "sans", "BloxwapSansArabic"), [])
 
     def test_committed_stylesheet_has_combined_italic_rule_for_every_companion(self):
         css = (PUBLIC / "bloxwap-font.css").read_text(encoding="utf-8")

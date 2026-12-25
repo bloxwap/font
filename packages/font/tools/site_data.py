@@ -242,11 +242,12 @@ def _lookup_subtables(lookup):
 
 def _nested_lookups(table, idx: int, seen: set[int]) -> list[int]:
     """Lookup idx plus any lookups referenced by contextual subtables (type 5/6)."""
-    if idx in seen:
+    lookups = table.LookupList.Lookup
+    if idx in seen or idx < 0 or idx >= len(lookups):
         return []
     seen.add(idx)
     out = [idx]
-    lookup = table.LookupList.Lookup[idx]
+    lookup = lookups[idx]
     for ltype, st in _lookup_subtables(lookup):
         if ltype not in (5, 6):
             continue
@@ -304,6 +305,8 @@ def gsub_map(font: TTFont, cmap: dict[int, str]) -> tuple[dict[str, tuple[str, s
     for _pass in range(3):  # a few passes so chains (a -> a.ss01 -> a.ss01.sc) resolve
         for tag, idxs in feats:
             for li in idxs:
+                if li < 0 or li >= len(table.LookupList.Lookup):
+                    continue
                 lookup = table.LookupList.Lookup[li]
                 for ltype, st in _lookup_subtables(lookup):
                     pairs: list[tuple[list[str], str]] = []
@@ -351,7 +354,7 @@ def gsub_map(font: TTFont, cmap: dict[int, str]) -> tuple[dict[str, tuple[str, s
     for glyph, (text, feature) in reach.items():
         buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties(); buf.language = 'en'
         hb.shape(shaper, buf, {feature: 1})
-        if glyph in [names[i.codepoint] for i in buf.glyph_infos]:
+        if glyph in [names[i.codepoint] for i in buf.glyph_infos if 0 <= i.codepoint < len(names)]:
             verified[glyph] = (text, feature)
     return verified, affected
 
@@ -411,8 +414,12 @@ def features_of(font: TTFont, affected: dict[str, set[str]]) -> tuple[list[dict]
     return out, sorted(locl.values(), key=lambda d: (d["script"], d["lang"]))
 
 
+def _valid_scalar(cp: int) -> bool:
+    return isinstance(cp, int) and not isinstance(cp, bool) and 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF)
+
+
 def category_of(cp: int) -> str:
-    if not isinstance(cp, int) or isinstance(cp, bool) or not (0 <= cp <= 0x10FFFF):
+    if not _valid_scalar(cp):
         raise ValueError(f"code point out of range: {cp!r}")
     if 0xAC00 <= cp <= 0xD7A3:
         return "Hangul syllables"
@@ -572,21 +579,43 @@ def encode_glyphs_payload(fid: str, glyphs: list[dict], asset_version: str) -> d
 
 def decode_glyphs_payload(payload: dict) -> list[dict]:
     """Decode either compact rows or legacy glyphs payload into Glyph dicts."""
+    if not isinstance(payload, dict):
+        raise ValueError("glyph payload must be a dict")
+    if "rows" in payload and "glyphs" in payload:
+        raise ValueError("ambiguous glyph payload: cannot contain both rows and glyphs")
     if "glyphs" in payload:
-        return payload["glyphs"]
-    categories = payload["categories"]
-    scripts = payload["scripts"]
+        glyphs = payload["glyphs"]
+        if not isinstance(glyphs, list):
+            raise ValueError("glyphs must be a list")
+        return glyphs
+    categories = payload.get("categories")
+    scripts = payload.get("scripts")
+    rows = payload.get("rows")
+    if not (isinstance(categories, list) and isinstance(scripts, list) and isinstance(rows, list)):
+        raise ValueError("compact glyph payload missing categories, scripts, or rows")
     out: list[dict] = []
-    for row in payload["rows"]:
+    for row in rows:
+        if not isinstance(row, list) or len(row) not in (5, 6):
+            raise ValueError(f"malformed glyph row: {row!r}")
         packed_n, u, ci, si, adv = row[:5]
+        if not isinstance(packed_n, str):
+            raise ValueError(f"glyph name must be str: {packed_n!r}")
+        if u is not None and not _valid_scalar(u):
+            raise ValueError(f"glyph code point out of range: {u!r}")
+        if not isinstance(ci, int) or isinstance(ci, bool) or not (0 <= ci < len(categories)):
+            raise ValueError(f"category index out of bounds: {ci!r}")
+        if not isinstance(si, int) or isinstance(si, bool) or not (0 <= si < len(scripts)):
+            raise ValueError(f"script index out of bounds: {si!r}")
         n = f"uni{u:04X}" if (packed_n == "" and u is not None) else packed_n
         entry: dict = {"n": n, "u": u, "c": categories[ci], "s": scripts[si], "a": adv}
-        if len(row) > 5:
+        if len(row) == 6:
             extra = row[5]
             if isinstance(extra, str):
                 entry["d"] = extra
-            else:
+            elif isinstance(extra, dict):
                 entry.update(extra)
+            else:
+                raise ValueError(f"malformed glyph extra: {extra!r}")
         if u is not None and "d" not in entry:
             ad = algorithmic_description(u)
             if ad is not None:
@@ -643,13 +672,27 @@ def _existing_languages_by_family(path: Path) -> dict[str, list[dict]]:
     """Read previously published languages.json into per-family script groups (for --only runs)."""
     if not path.is_file():
         return {}
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
     fam_table = raw.get("families")
     by_family: dict[str, dict[str, list[dict]]] = {}
     for sc in raw.get("scripts", []):
+        if not isinstance(sc, dict) or not isinstance(sc.get("script"), str):
+            continue
         script_name = sc["script"]
         for row in sc.get("languages", []):
-            fids = [fam_table[i] for i in row.get("families", [])] if isinstance(fam_table, list) else row.get("families", [])
+            if not isinstance(row, dict):
+                continue
+            raw_fams = row.get("families", [])
+            if isinstance(fam_table, list):
+                fids = [fam_table[i] for i in raw_fams
+                        if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(fam_table)]
+            else:
+                fids = [f for f in raw_fams if isinstance(f, str)]
             clean = {k: v for k, v in row.items() if k not in ("family", "families")}
             for fid in fids:
                 by_family.setdefault(fid, {}).setdefault(script_name, []).append(clean)
@@ -713,10 +756,14 @@ def languages_of(path: Path) -> dict:
         except (OSError, PackageNotFoundError):
             woff2_cache = None
         from fontTools.ttLib import woff2 as _woff2
-        with tempfile.TemporaryDirectory() as temporary:
-            sfnt = Path(temporary) / 'font.ttf'
-            _woff2.decompress(str(path), str(sfnt))
-            result = languages_of(sfnt)
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                sfnt = Path(temporary) / 'font.ttf'
+                _woff2.decompress(str(path), str(sfnt))
+                result = languages_of(sfnt)
+        except Exception as e:
+            warn(f"woff2 decompress failed on {rel(path)}: {e}")
+            return {"count": 0, "scripts": [], "error": str(e)}
         if woff2_cache is not None and "error" not in result:
             _write_lang_cache(woff2_cache, result)
         return result
@@ -800,7 +847,7 @@ def _check_languages(path: Path, checker) -> dict:
                     alphabet = " ".join(letters)[:160]
             except Exception:
                 pass
-            row = {"iso": iso, "name": name, "autonym": autonym if autonym != name else autonym,
+            row = {"iso": iso, "name": name, "autonym": autonym,
                    "speakers": speakers, "alphabet": alphabet}
             if iso in SAMPLES:
                 row["sample"] = SAMPLES[iso]
@@ -845,7 +892,7 @@ def coverage_of(cmap: dict[int, str]) -> dict:
     scripts: dict[str, int] = {}
     blocks: dict[int, int] = {}
     for cp in cmap:
-        if not isinstance(cp, int) or isinstance(cp, bool) or not (0 <= cp <= 0x10FFFF):
+        if not _valid_scalar(cp):
             raise ValueError(f"code point out of range: {cp!r}")
         s = script_of(cp)
         scripts[s] = scripts.get(s, 0) + 1
@@ -880,7 +927,12 @@ def files_of(stem: str) -> dict:
     for fid, ps, _, _ in FAMILIES:
         prior = DATA / f"{fid}.json"
         if ps == stem and prior.is_file():
-            previous = json.loads(prior.read_text()).get("files", {})
+            try:
+                loaded = json.loads(prior.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("files"), dict):
+                    previous = loaded["files"]
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+                previous = {}
             break
     formats = {}
     for fmt in FORMATS:
@@ -1142,7 +1194,10 @@ def main(argv=None) -> int:
 
     DATA.mkdir(parents=True, exist_ok=True)
     import re
-    asset_version = re.search(r"FONT_VERSION = '([^']+)'", (PUBLIC.parent / "lib/font-version.ts").read_text())[1]
+    version_match = re.search(r"FONT_VERSION = '([^']+)'", (PUBLIC.parent / "lib/font-version.ts").read_text(encoding="utf-8"))
+    if version_match is None:
+        raise RuntimeError("Could not locate FONT_VERSION in apps/docs/lib/font-version.ts")
+    asset_version = version_match[1]
     built: dict[str, dict] = {}
     in_memory: dict[str, tuple[dict, list[dict]]] = {}
     try:
@@ -1156,10 +1211,9 @@ def main(argv=None) -> int:
     families = [f for f in FAMILIES if not args.only or f[0] in args.only]
     with ProcessPoolExecutor(max_workers=min(workers, len(families))) as executor:
         futures = [executor.submit(build_family, *family, args) for family in families]
-        results = [future.result() for future in futures]
-        for (fid, stem, display, blurb), result in zip(families, results):
+        for (fid, stem, display, blurb), future in zip(families, futures):
             try:
-                data = result
+                data = future.result()
             except Exception as e:  # preserve prior output when generation fails
                 raise RuntimeError(f'{display}: metadata generation failed; previous data retained') from e
             out = DATA / f"{fid}.json"

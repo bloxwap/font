@@ -87,11 +87,14 @@ def ids(text: str, layer: str | None = None):
 # --------------------------------------------------------------------------
 
 _TOK = re.compile(r"[MLQCmlqc]|-?\d+(?:\.\d+)?")
+_VALID_PATH = re.compile(r"^(?:[\s,]*(?:[MLQCmlqc]|-?\d+(?:\.\d+)?(?![0-9_.eE])))*[\s,]*$")
 
 
 def parse_path(d: str):
     """SVG subset → list of segments ('line', p0, p1) / ('cubic', p0, c1, c2, p1),
     converted to y-up unit coordinates (y' = 1000 - y)."""
+    if not isinstance(d, str) or not _VALID_PATH.match(d):
+        raise ValueError(f"unsupported token in path: {d!r}")
     toks = _TOK.findall(d)
     i = 0
     cur = None

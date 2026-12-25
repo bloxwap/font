@@ -8,11 +8,13 @@ from unittest.mock import patch
 import numpy as np
 from fontTools.ttLib import TTFont
 
-from bwfont import build, geometry, preview, skeleton, spacing
+from bwfont import build, geometry, preview, robust, skeleton, spacing
 from bwfont.arabic import core as ar_core
 from bwfont.hangul import jamo as ko_jamo
 from bwfont.kana import ctx as kana_ctx
+from bwfont.pixel import art as px_art
 from bwfont.pixel import geom as px_geom
+import pathops
 import render
 
 REPO = Path(__file__).resolve().parents[3]
@@ -45,6 +47,8 @@ class CoreGeometryEdgeTests(unittest.TestCase):
         pl.begin("inf")
         with self.assertRaises(ValueError):
             geometry.stroke_outline(st, 22.0, pl)
+        with self.assertRaises(ValueError):
+            geometry.flatten(geometry.Contour([("line", (0, 0), (10, 10))]), steps=0)
 
     def test_compose_dotright_returns_none_when_anchor_or_ink_missing(self):
         params = skeleton.params_for("sans", 84)
@@ -66,11 +70,16 @@ class ScriptHelperEdgeTests(unittest.TestCase):
             px_geom.rrect(0, 0, float("nan"), 100, 10)
         with self.assertRaises(ValueError):
             px_geom._r(float("inf"))
+        for bad_tok in ("foo=nothex", "foo=1234", "U+999999", "U+D800"):
+            with self.assertRaises(ValueError):
+                px_art._parse_header_token(bad_tok)
 
     def test_arabic_apply_decor_rejects_empty_token(self):
         ctx = ar_core.Ctx(skeleton.G(skeleton.params_for("sans", 84), "a"), "isol")
         with self.assertRaisesRegex(ValueError, "unknown decor"):
             ar_core.apply_decor(ctx, [""])
+        with self.assertRaises(ValueError):
+            ar_core._seg_pts(geometry.Seg("cubic", ((0, 0), (1, 1), (2, 2), (3, 0))), n=0)
 
     def test_kana_ctx_guards_zero_dir_degenerate_box_and_empty_stroke(self):
         with self.assertRaises(ValueError):
@@ -89,41 +98,58 @@ class ScriptHelperEdgeTests(unittest.TestCase):
         g = skeleton.G(skeleton.params_for("sans", 84), "h")
         ko_jamo.draw_cons(g, "s", (0, 0, 100, 0))
         self.assertGreater(len(g.strokes), 0)
+        g_zero = skeleton.G(skeleton.params_for("sans", 0), "z")
+        with self.assertRaises(ValueError):
+            ko_jamo.density(g_zero, [("g", 1)], (0, 0, 100, 100))
 
 
 class BenchAndRenderEdgeTests(unittest.TestCase):
     def test_bench_page_weight_blocks_traversal_and_summarize_ignores_malformed_rows(self):
         bench_dir = str(REPO / "bench")
-        if bench_dir not in sys.path:
+        added = bench_dir not in sys.path
+        if added:
             sys.path.insert(0, bench_dir)
-        import bench
+        try:
+            import bench
 
-        with tempfile.TemporaryDirectory() as tmp:
-            bdir = Path(tmp)
-            out = bdir / "apps/docs/out"
-            out.mkdir(parents=True)
-            (bdir / "apps/docs/secret.js").write_text("TOP_SECRET", encoding="utf-8")
-            (out / "index.html").write_text('<script src="/../secret.js"></script>', encoding="utf-8")
-            with patch.object(bench, "REPO", bdir, create=True):
-                res = bench.page_weight()
-            self.assertEqual(res["referenced_files"], {})
-            self.assertEqual(res["missing_references"], ["/../secret.js"])
+            with tempfile.TemporaryDirectory() as tmp:
+                bdir = Path(tmp)
+                out = bdir / "apps/docs/out"
+                out.mkdir(parents=True)
+                (bdir / "apps/docs/secret.js").write_text("TOP_SECRET", encoding="utf-8")
+                (out / "index.html").write_text('<script src="/../secret.js"></script>', encoding="utf-8")
+                with patch.object(bench, "REPO", bdir, create=True):
+                    res = bench.page_weight()
+                self.assertEqual(res["referenced_files"], {})
+                self.assertEqual(res["missing_references"], ["/../secret.js"])
 
-        self.assertEqual(
-            bench.summarize([
-                {"status": "ok", "wall_seconds": 1.0},
-                {"stage": "x", "status": "ok", "wall_seconds": None},
-                {"stage": "x", "status": "ok", "wall_seconds": float("nan")},
-                {"stage": "x", "status": "ok", "wall_seconds": True},
-            ]),
-            [],
-        )
+            self.assertEqual(
+                bench.summarize([
+                    {"status": "ok", "wall_seconds": 1.0},
+                    {"stage": "x", "status": "ok", "wall_seconds": None},
+                    {"stage": "x", "status": "ok", "wall_seconds": float("nan")},
+                    {"stage": "x", "status": "ok", "wall_seconds": True},
+                ]),
+                [],
+            )
+        finally:
+            if added and bench_dir in sys.path:
+                sys.path.remove(bench_dir)
 
     def test_preview_render_line_guards_invalid_metrics_and_negative_advance(self):
         with self.assertRaises(ValueError):
             preview.render_line([([], 500)], upm=0)
         with self.assertRaises(ValueError):
             preview.render_line([([], 500)], pad=-5)
+        p_quad = pathops.Path()
+        p_quad.moveTo(0, 0)
+        p_quad.quadTo(10, 10, 20, 0)
+        with self.assertRaises(ValueError):
+            preview.path_polys(p_quad, steps=0)
+        with self.assertRaises(ValueError):
+            preview.path_polys([(pathops.PathVerb.QUAD, ((1, 1), (2, 2)))])
+        with self.assertRaises(ValueError):
+            robust._flatten_path([(pathops.PathVerb.CUBIC, ((1, 1), (2, 2), (3, 3)))])
         img = preview.render_line([([], -10000)])
         self.assertGreaterEqual(img.width, 1)
         self.assertGreaterEqual(img.height, 1)

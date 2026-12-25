@@ -1,5 +1,7 @@
 """Decode hash-pinned static WOFF2s into native TTFs in @bloxwap/font.
-No source outlines, cmap, shaping features, or variable font files are edited.
+Outlines, cmap, metrics, and shaping features stay intact while mobile-unused
+TrueType hinting bytecode/tables and post v2.0 glyph names are stripped.
+Variable web font files are never edited.
 """
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -18,7 +20,7 @@ from static_sources import read_source, resolve_sources
 ROOT = Path(__file__).resolve().parents[1]
 NATIVE_ROOT = ROOT / 'native'
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
-GENERATOR = f'fonttools {fontTools.__version__}'
+GENERATOR = f'fonttools {fontTools.__version__} (native-unhinted-v2)'
 WEIGHTS = {100: 'Thin', 200: 'ExtraLight', 300: 'Light', 400: 'Regular',
            500: 'Medium', 600: 'SemiBold', 700: 'Bold', 800: 'ExtraBold', 900: 'Black'}
 NATIVE_GROUPS = {'core': ['BloxwapSans', 'BloxwapMono', 'BloxwapPixel']}
@@ -38,7 +40,10 @@ def digest(path):
 
 
 def metadata(path, font, asset_path=None, **extra):
-    script_tags = {script(cp) for cp in font.getBestCmap()}
+    if 'name' not in font or 'OS/2' not in font:
+        raise RuntimeError(f'Font missing required name or OS/2 table: {path}')
+    cmap = font.getBestCmap() if 'cmap' in font else None
+    script_tags = {script(cp) for cp in (cmap or ())}
     scripts = sorted(script_tags - {'Zyyy', 'Zinh', 'Zzzz'}) or sorted(script_tags - {'Zzzz'})
     return dict(dict(path=asset_path or str(path.relative_to(ROOT)), family=font['name'].getDebugName(1),
                 weight=font['OS/2'].usWeightClass,
@@ -81,8 +86,12 @@ def web_face(task):
     if cached and cached['packageVersion'] == VERSION and cached['sha256'] == digest(path):
         return cached
     with TTFont(path, recalcTimestamp=False, lazy=True) as variable:
+        if 'fvar' not in variable:
+            raise RuntimeError(f'Expected variable font with fvar table: {path}')
         axes = {a.axisTag: dict(min=a.minValue, default=a.defaultValue, max=a.maxValue)
                 for a in variable['fvar'].axes}
+        if 'wght' not in axes:
+            raise RuntimeError(f'Variable font missing wght axis: {path}')
         return metadata(path, variable, format='woff2', axes=axes,
                         weight=[axes['wght']['min'], axes['wght']['max']],
                         **({'subset': path.stem.rsplit('.', 1)[1]} if '.' in path.stem else {}))
@@ -109,6 +118,9 @@ def _optimize_native_ttf(face):
                 prog.fromBytecode(b'')
                 glyph.program = prog
     maxp = face['maxp']
+    if hasattr(maxp, 'maxZones'):
+        maxp.maxZones = 1
+        maxp.maxTwilightPoints = 0
     if hasattr(maxp, 'maxStorage'):
         maxp.maxStorage = 0
         maxp.maxFunctionDefs = 0
@@ -199,13 +211,24 @@ def _native_cache_hit(task):
 def build(workers=None, paths=None, native_root=NATIVE_ROOT, manifest_path=ROOT / 'manifest.json'):
     if fontTools.__version__ != '4.66.1':
         raise RuntimeError('Build requires fonttools[woff,unicode]==4.66.1; see README')
+    if workers is not None and (isinstance(workers, bool) or not isinstance(workers, int) or workers < 1):
+        raise ValueError(f'workers must be a positive integer, got {workers!r}')
     # Each invocation must observe fresh file contents, including tests running multiple builds.
     _digest.cache_clear()
     cached = {}
     if manifest_path.exists():
-        previous = json.loads(manifest_path.read_text())
-        if previous['version'] == VERSION and previous['generator'] == GENERATOR:
-            cached = {f['path']: f for f in previous['faces']}
+        try:
+            previous = json.loads(manifest_path.read_text(encoding='utf-8'))
+            if (isinstance(previous, dict)
+                    and previous.get('version') == VERSION
+                    and previous.get('generator') == GENERATOR
+                    and isinstance(previous.get('faces'), list)):
+                cached = {
+                    f['path']: f for f in previous['faces']
+                    if isinstance(f, dict) and isinstance(f.get('path'), str)
+                }
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            cached = {}
     paths = sorted(paths if paths is not None else (ROOT / 'fonts').glob('*/*.woff2'))
     sources = resolve_sources({p.parent.name for p in paths})
     max_workers = workers or os.cpu_count() or 1

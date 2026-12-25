@@ -59,7 +59,7 @@ const FeatureButtons = memo(function FeatureButtons({
 function scriptSample(meta: TesterFamily | undefined): string | null {
   if (!meta?.companion) return null;
   if (meta.id.endsWith('-jp')) return 'あいうえお アイウエオ 日本語';
-  const script = meta.scripts.find((s) => SCRIPT_SAMPLES[s]);
+  const script = meta.scripts.find((s) => Object.hasOwn(SCRIPT_SAMPLES, s));
   return script ? SCRIPT_SAMPLES[script]! : null;
 }
 
@@ -142,7 +142,7 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
       return;
     }
     if (kind === 'script') { replaceText(scriptSample(target) ?? SAMPLES.pangram!); return; }
-    replaceText(SAMPLES[kind] ?? SAMPLES.pangram!);
+    replaceText(Object.hasOwn(SAMPLES, kind) ? SAMPLES[kind]! : SAMPLES.pangram!);
   }, [byId, replaceText]);
 
   const chooseFamily = useCallback((id: string) => {

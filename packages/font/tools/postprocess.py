@@ -104,9 +104,11 @@ def set_overlap_flags(font: TTFont):
     for name in glyf.keys():
         g = glyf[name]
         if g.isComposite():
-            g.components[0].flags |= OVERLAP_COMPOUND
+            if g.components:
+                g.components[0].flags |= OVERLAP_COMPOUND
         elif g.numberOfContours > 0:
-            g.flags[0] |= OVERLAP_SIMPLE
+            if getattr(g, "flags", None):
+                g.flags[0] |= OVERLAP_SIMPLE
 
 
 def process_vf(args):

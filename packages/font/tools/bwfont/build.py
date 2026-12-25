@@ -80,12 +80,10 @@ def _default_anchors(g: G, out: GlyphOut, params: Params, zone: str):
     a = out.anchors
     if ymax <= params.xh + 60:
         ty = params.xh
-    elif ymax <= params.cap + 30:
+    elif ymax <= params.cap + 30 or zone == "uc":
         ty = params.cap
     else:
-        ty = params.asc if zone == "lc" or ymax > params.cap + 30 else params.cap
-        if zone == "uc":
-            ty = params.cap
+        ty = params.asc
     a.setdefault("top", (cx, ty))
     a.setdefault("bottom", (cx, 0 if ymin > -60 else ymin))
     a.setdefault("ogonek", (xmax - params.W * 0.5, 0))
@@ -320,6 +318,8 @@ def _compose(name, cp, recipe, outs, params):
         for cn, kind in recipe:
             c = outs[cn]
             if kind == "seqmark":
+                if prev is None:
+                    return None
                 pb, px = prev
                 if "top" not in pb.anchors or "_top" not in c.anchors:
                     return None

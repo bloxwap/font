@@ -28,21 +28,35 @@ const css = await readFile(join(root, 'bloxwap-font.css'), 'utf8').catch(() => '
 const fontUrls = [...css.matchAll(/url\("([^"?]+)(?:\?[^"]*)?"\)/g)].map((m) => m[1]!);
 const fontFaces = fontUrls.length;
 await Promise.all([...new Set(fontUrls)].map(async (url) => {
-  if (!await exists(join(root, decodeURIComponent(url)))) failures.push(`bloxwap-font.css: missing ${url}`);
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(url);
+  } catch {
+    failures.push(`bloxwap-font.css: invalid URL encoding ${url}`);
+    return;
+  }
+  if (!await exists(join(root, decoded))) failures.push(`bloxwap-font.css: missing ${url}`);
 }));
 if (!fontFaces) failures.push('bloxwap-font.css declares no fonts');
 // Web fonts listed in the data JSON must ship too (zips are GitHub Release assets, checked by the smoke test).
 const dataFiles = (await readdir(join(root, 'data')).catch(() => [] as string[])).filter((name) => /^[\w-]+\.json$/.test(name) && !name.endsWith('.glyphs.json'));
 await Promise.all(dataFiles.map(async (name) => {
-  const data = JSON.parse(await readFile(join(root, 'data', name), 'utf8'));
-  const paths: string[] = name === 'index.json' ? [] : (data.files?.web ?? []).map((file: { path: string }) => file.path);
+  let data: { files?: { web?: unknown } };
+  try {
+    data = JSON.parse(await readFile(join(root, 'data', name), 'utf8'));
+  } catch {
+    failures.push(`data/${name}: malformed JSON`);
+    return;
+  }
+  const web = Array.isArray(data?.files?.web) ? data.files.web : [];
+  const paths: string[] = name === 'index.json' ? [] : web.map((file: { path?: string }) => file?.path ?? '');
   await Promise.all(paths.filter(Boolean).map(async (path) => {
     if (!path.includes('/variable/')) failures.push(`data/${name}: only variable web fonts may be hosted: ${path}`);
     if (!await exists(join(root, path))) failures.push(`data/${name}: missing ${path}`);
   }));
 }));
 
-const files = (await walk(root)).filter((file) => extname(file) === '.html');
+const files = (await walk(root).catch(() => [] as string[])).filter((file) => extname(file) === '.html');
 let socialCards = 0;
 await Promise.all(files.map(async (file) => {
   const html = await readFile(file, 'utf8');

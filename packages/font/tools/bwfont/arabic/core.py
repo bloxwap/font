@@ -94,6 +94,8 @@ def MWF(g):           # stroke factor of small marks
 # ---------------------------------------------------------------------------
 
 def _seg_pts(sg, n=12):
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"n must be a positive integer, got {n!r}")
     if sg.kind == "line":
         return list(sg.pts)
     p0, p1, p2, p3 = sg.pts

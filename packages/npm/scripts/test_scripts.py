@@ -468,11 +468,59 @@ class FacesEdgeCaseTests(unittest.TestCase):
             base = Path(tmp)
             manifest_path = base / 'manifest.json'
             # Stale manifest with old generator version is ignored cleanly.
-            manifest_path.write_text(json.dumps(dict(version='0.0.0', generator='old', faces=[])))
+            manifest_path.write_text(json.dumps(dict(version='0.0.0', generator='old', faces=[])), encoding='utf-8')
             with patch.object(faces, 'resolve_sources', return_value={}):
                 result = faces.build(workers=1, paths=[subset_path], native_root=base / 'native', manifest_path=manifest_path)
             self.assertEqual(len(result['faces']), 1)
             self.assertEqual(result['faces'][0]['subset'], 'latin')
+
+            # Corrupt manifest JSON is ignored as a cache miss rather than crashing.
+            manifest_path.write_text('{corrupt', encoding='utf-8')
+            with patch.object(faces, 'resolve_sources', return_value={}):
+                recovered = faces.build(workers=1, paths=[subset_path], native_root=base / 'native', manifest_path=manifest_path)
+            self.assertEqual(len(recovered['faces']), 1)
+
+            for bad_workers in (0, -1, True):
+                with self.assertRaises(ValueError):
+                    faces.build(workers=bad_workers, paths=[], native_root=base / 'native', manifest_path=manifest_path)
+
+    def test_static_sources_rejects_varfiles_traversal_unknown_family_and_corrupt_deflate(self):
+        with TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            var_dir = base / 'apps/docs/public/fonts/BloxwapSans/variable'
+            var_dir.mkdir(parents=True)
+            bad_entry = {
+                'tag': 'v0.4.0',
+                'asset': 'BloxwapSans.zip',
+                'sha256': '0' * 64,
+                'variableFiles': {'../../escape.woff2': '0' * 64},
+                'files': [],
+            }
+            with patch.object(static_sources, 'REPO', base):
+                with self.assertRaisesRegex(RuntimeError, 'Invalid BloxwapSans variable source path'):
+                    static_sources._resolve_family('BloxwapSans', bad_entry, True, base / 'dist', base / 'cache')
+            with self.assertRaisesRegex(RuntimeError, 'Unknown font families'):
+                static_sources.resolve_sources(['NoSuchFamily'])
+
+            buf = BytesIO()
+            member = 'BloxwapSans/woff2/BloxwapSans-Regular.woff2'
+            with ZipFile(buf, 'w', compression=8) as zf:
+                zf.writestr(member, b'hello world' * 100)
+                zf.writestr('BloxwapSans/OFL.txt', (static_sources.REPO / 'LICENSE').read_bytes())
+                info = zf.getinfo(member)
+                corrupt_offset = info.header_offset + 30 + len(info.filename) + 2
+            raw = bytearray(buf.getvalue())
+            raw[corrupt_offset] ^= 0xFF
+            corrupt_zip = bytes(raw)
+            entry = {
+                'tag': 'v0.4.0',
+                'asset': 'BloxwapSans.zip',
+                'sha256': static_sources.sha256(corrupt_zip),
+                'files': [{'path': member, 'sha256': '0' * 64}],
+            }
+            with patch.object(static_sources, 'urlopen', return_value=BytesIO(corrupt_zip)):
+                with self.assertRaisesRegex(RuntimeError, 'Invalid release archive'):
+                    static_sources.fetch_zip(entry, base / 'cache')
 
     def test_cache_hit_helpers_and_single_static_decode(self):
         var_path = faces.ROOT / 'fonts/BloxwapPixel/BloxwapPixel-Variable.woff2'

@@ -34,7 +34,7 @@ export function InDevelopment({ id }: { id: string }) {
   const data = getFamily(id);
   if (data) return null;
   const entry = getCatalogEntry(id);
-  const packs = entry?.packs.map((p) => PACK_LABEL[p] ?? p).join(' + ');
+  const packs = entry?.packs.map((p) => (Object.hasOwn(PACK_LABEL, p) ? PACK_LABEL[p] : p)).join(' + ');
   return <InDevelopmentCallout name={familyName(id)} packs={packs} />;
 }
 
@@ -205,7 +205,7 @@ export function FamilyCatalog() {
       return <tr key={entry.id}>
         <td style={{ fontFamily: data ? fontStack(entry.name, entry.style) : undefined }}>{entry.name}</td>
         <td>{entry.style === 'pixel' ? 'Pixel display' : entry.style === 'mono' ? 'Monospaced' : 'Proportional'}{entry.italic ? ' + italics' : ''}</td>
-        <td>{entry.packs.map((p) => PACK_LABEL[p] ?? p).join(' + ')}</td>
+        <td>{entry.packs.map((p) => (Object.hasOwn(PACK_LABEL, p) ? PACK_LABEL[p] : p)).join(' + ')}</td>
         <td>{data ? `${fmtNum(data.counts.glyphs)} glyphs` : <span className="wip-badge">In development</span>}</td>
       </tr>;
     })}</tbody>

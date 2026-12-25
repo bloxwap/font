@@ -20,8 +20,11 @@ From the repository root, build the fonts or refresh the website copies:
 
 // Download URLs must identify the same immutable release as the source lock.
 const lock = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../../../packages/npm/static-sources.json', import.meta.url), 'utf8'));
+if (!lock || typeof lock !== 'object' || !lock.families || typeof lock.families !== 'object' || Array.isArray(lock.families)) {
+  throw new Error('Malformed packages/npm/static-sources.json');
+}
 const { RELEASE_TAG } = await import('../lib/release-version');
-if (Object.values(lock.families).some((entry) => (entry as { tag: string }).tag !== RELEASE_TAG)) {
+if (Object.values(lock.families).some((entry) => !entry || typeof entry !== 'object' || (entry as { tag?: unknown }).tag !== RELEASE_TAG)) {
   throw new Error('Download release and static source pins differ; update lib/release-version.ts');
 }
 

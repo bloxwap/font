@@ -12,6 +12,8 @@ const validLanguages = {
 const validFamily = {
   assetVersion: FONT_VERSION,
   id: 'sans',
+  cssFamily: 'Bloxwap Sans',
+  categories: [{ name: 'Lowercase', count: 1 }],
   axes: [{ tag: 'wght', name: 'Weight', min: 100, default: 400, max: 900 }],
   features: [{ tag: 'liga', name: 'Standard Ligatures', chars: 'fi', sequences: ['fi'] }],
   instances: [{ name: 'Regular', coords: { wght: 400 } }],
@@ -55,6 +57,8 @@ test('validates and rejects glyph payloads across all field constraints', () => 
   assert.deepEqual(validateData('/data/sans.glyphs.json', validCompactPayload), validCompactPayload);
 
   const invalidGlyphPayloads = [
+    { assetVersion: FONT_VERSION, id: 'sans', categories: [], scripts: [], rows: [], glyphs: [] },
+    { assetVersion: FONT_VERSION, id: 'sans', categories: [], scripts: [], rows: [], glyphs: 'bypass' },
     { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0x61, 9, 0, 600]] },
     { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0x61, 0, -1, 600]] },
     { assetVersion: FONT_VERSION, id: 'sans', categories: ['Lowercase'], scripts: ['Latin'], rows: [['a', 0xd800, 0, 0, 600]] },
@@ -97,12 +101,16 @@ test('validates and rejects languages.json payloads', () => {
   assert.deepEqual(validateData('/data/languages.json', indexedLanguages), indexedLanguages);
 
   const invalidLanguages = [
+    { assetVersion: FONT_VERSION, count: -1, scripts: [] },
     { assetVersion: FONT_VERSION, scripts: 'bad' },
     { assetVersion: FONT_VERSION, scripts: [null] },
     { assetVersion: FONT_VERSION, scripts: [{ script: 1, languages: [] }] },
+    { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', count: -1, languages: [] }] },
     { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: 'bad' }] },
     { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 1, name: 'English' }] }] },
     { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 1 }] }] },
+    { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 'English', autonym: 123 }] }] },
+    { assetVersion: FONT_VERSION, scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 'English', speakers: -5 }] }] },
     { assetVersion: FONT_VERSION, families: [123], scripts: [] },
     { assetVersion: FONT_VERSION, families: ['sans'], scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 'English', family: 5 }] }] },
     { assetVersion: FONT_VERSION, families: ['sans'], scripts: [{ script: 'Latin', languages: [{ iso: 'en', name: 'English', families: [0, 2] }] }] },
@@ -110,6 +118,7 @@ test('validates and rejects languages.json payloads', () => {
   for (const data of invalidLanguages) {
     assert.throws(() => validateData('/data/languages.json', data), /Invalid languages/);
   }
+  assert.throws(() => validateData('/data/foo-languages.json', validLanguages), /Invalid family:/);
 });
 
 test('validates and rejects family JSON payloads', () => {
@@ -134,6 +143,10 @@ test('validates and rejects family JSON payloads', () => {
 
   const sparse = new Array(1);
   const invalidFields = [
+    { ...validFamily, cssFamily: 123 },
+    { ...validFamily, categories: 'bad' },
+    { ...validFamily, files: { ...validFamily.files, formats: 'bad' } },
+    { ...validFamily, files: { ...validFamily.files, zip: { path: '../escape.zip', bytes: 10 } } },
     { ...validFamily, axes: [{ tag: 'wght', min: 500, default: 400, max: 900 }] },
     { ...validFamily, axes: [{ tag: 'wght', min: 100, default: 950, max: 900 }] },
     { ...validFamily, features: [{ tag: 'liga', name: 'Ligatures', chars: 'fi', sequences: [123] }] },

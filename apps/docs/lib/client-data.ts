@@ -55,16 +55,29 @@ interface RawLanguagesPayload {
 }
 
 export function decodeGlyphs(payload: CompactGlyphPayload): Glyph[] {
-  if (payload.glyphs) return payload.glyphs;
-  const categories = payload.categories ?? [];
-  const scripts = payload.scripts ?? [];
-  return (payload.rows ?? []).map((row) => {
+  if (payload.rows !== undefined && payload.glyphs !== undefined) {
+    throw new Error('Ambiguous glyph payload: cannot contain both rows and glyphs');
+  }
+  if (Array.isArray(payload.glyphs)) return payload.glyphs;
+  const categories = Array.isArray(payload.categories) ? payload.categories : [];
+  const scripts = Array.isArray(payload.scripts) ? payload.scripts : [];
+  const rows = Array.isArray(payload.rows) ? payload.rows : [];
+  return rows.map((row) => {
+    if (!Array.isArray(row) || (row.length !== 5 && row.length !== 6)) {
+      throw new Error('Malformed compact glyph row');
+    }
     const [packedN, u, ci, si, a, extra] = row;
+    const c = categories[ci];
+    const s = scripts[si];
+    if (c === undefined || s === undefined) throw new Error('Glyph row table index out of bounds');
+    if (u !== null && (!Number.isInteger(u) || u < 0 || u > 0x10ffff || (u >= 0xd800 && u <= 0xdfff))) {
+      throw new Error('Glyph row codepoint out of range');
+    }
     const n = packedN === '' && u !== null ? `uni${u.toString(16).toUpperCase().padStart(4, '0')}` : packedN;
-    const glyph: Glyph = { n, u, c: categories[ci]!, s: scripts[si]!, a };
+    const glyph: Glyph = { n, u, c, s, a };
     if (typeof extra === 'string') {
       glyph.d = extra;
-    } else if (extra) {
+    } else if (extra && typeof extra === 'object') {
       if (extra.d !== undefined) glyph.d = extra.d;
       if (extra.alt !== undefined) glyph.alt = extra.alt;
       if (extra.v !== undefined) glyph.v = extra.v;
@@ -82,17 +95,22 @@ export function decodeGlyphs(payload: CompactGlyphPayload): Glyph[] {
 export function decodeLanguages(raw: RawLanguagesPayload): Languages {
   const table = raw.families;
   if (!table) return raw as Languages;
+  const resolveFamily = (f: string | number): string => {
+    if (typeof f === 'string') return f;
+    if (!Number.isInteger(f) || f < 0 || f >= table.length) throw new Error('Language family index out of bounds');
+    return table[f]!;
+  };
   return {
     count: raw.count,
     ...(raw.skipped !== undefined ? { skipped: raw.skipped } : {}),
     ...(raw.error !== undefined ? { error: raw.error } : {}),
-    scripts: raw.scripts.map((sc) => ({
+    scripts: (Array.isArray(raw.scripts) ? raw.scripts : []).map((sc) => ({
       script: sc.script,
       count: sc.count,
-      languages: sc.languages.map(({ family, families, ...rest }): Language => ({
+      languages: (Array.isArray(sc.languages) ? sc.languages : []).map(({ family, families, ...rest }): Language => ({
         ...rest,
-        ...(family !== undefined ? { family: typeof family === 'number' ? table[family] : family } : {}),
-        ...(families !== undefined ? { families: families.map((f) => (typeof f === 'number' ? table[f]! : f)) } : {}),
+        ...(family !== undefined ? { family: resolveFamily(family) } : {}),
+        ...(families !== undefined ? { families: families.map(resolveFamily) } : {}),
       })),
     })),
   };

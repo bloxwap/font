@@ -305,14 +305,14 @@ test('assemblePackage validates @font-face count and required companion scripts'
         assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
         /no Mono companion faces found/,
       );
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setImmediate(r));
       assert.equal((await readdir(pkg)).includes('sans-scripts.css'), false);
       await mkdir(join(pkg, 'sans-scripts.css'), { recursive: true });
       await assert.rejects(
         assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
         /no Mono companion faces found/,
       );
-      await new Promise((r) => setTimeout(r, 30));
+      await new Promise((r) => setImmediate(r));
       assert.equal(unhandled, null);
     } finally {
       process.off('unhandledRejection', onUnhandled);
@@ -371,6 +371,29 @@ test('assemblePackage validates @font-face count and required companion scripts'
     await assert.rejects(
       assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
       (err) => err instanceof Error && !(err instanceof TypeError) && /no pixel core faces found/.test(err.message),
+    );
+    // Stray non-directory files in public/fonts and commented @font-face rules must not break assembly,
+    // and pre-relative ./fonts/ URLs must still enforce segment validation.
+    await writeFile(join(pub, 'fonts/.DS_Store'), 'junk');
+    const withComment = [
+      '/* @font-face { font-family: "Bloxwap Sans"; src: url("./fonts/../../../etc/passwd"); } */',
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSansArabic/variable/BloxwapSansArabic%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMonoJP/variable/BloxwapMonoJP%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Pixel"; src: url("fonts/BloxwapPixel/variable/subsets/BloxwapPixel%5BROND,wght%5D.latin.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), withComment);
+    const commentedResult = await assemblePackage({ pkg, repo, pub, runFaces: () => {} });
+    assert.deepEqual(commentedResult, { faces: 5, families: 5 });
+
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: url("./fonts/BloxwapSans/bad..escape.woff2") format("woff2"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      /Invalid CSS asset filename/,
     );
   });
 });

@@ -137,7 +137,7 @@ def write_subsets(public: Path = PUBLIC):
     for fid in GROUPS:
         for _style, source in _faces(fid, public):
             with TTFont(source, recalcTimestamp=False, lazy=True) as full:
-                groups = core_subsets(set(full.getBestCmap()))
+                groups = core_subsets(set(full.getBestCmap() or ()))
             dest = source.parent / "subsets"
             dest.mkdir(exist_ok=True)
             shutil.copyfile(ROOT.parent.parent / "LICENSE", dest / "LICENSE")
@@ -197,6 +197,7 @@ def _ranges(mine: set[int], others: set[int]) -> list[tuple[int, int]]:
     font with 3,500 scattered hanzi becomes one CJK range instead of thousands."""
     runs: list[list[int]] = []
     for cp in sorted(mine):
+        _block_index(cp)
         if runs and cp == runs[-1][1] + 1:
             runs[-1][1] = cp
         else:

@@ -44,7 +44,11 @@ async function startServer() {
       response.end(notFound);
     }
   });
-  const port = Number(process.env.PORT ?? 3904);
+  const rawPort = process.env.PORT?.trim();
+  const port = rawPort ? Number(rawPort) : 3904;
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`Invalid PORT: ${JSON.stringify(process.env.PORT)}`);
+  }
   server.listen(port, '127.0.0.1', () => console.log(`Static docs preview → http://localhost:${port}${basePath}/`));
 }
 

@@ -503,6 +503,8 @@ def stroke_outline(stroke: Stroke, R: float, plan: Plan):
 # --------------------------------------------------------------------------
 
 def flatten(contour: Contour, steps=12):
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"steps must be a positive integer, got {steps!r}")
     pts = [contour.start]
     cur = contour.start
     for op in contour.ops:

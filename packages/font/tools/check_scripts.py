@@ -59,14 +59,15 @@ def require(ok, message):
 
 
 def combined_italic_rules(css: str, style: str, ps: str) -> list[str]:
+    stripped = re.sub(r"/\*[\s\S]*?\*/", "", css)
     family_re = re.compile(rf'font-family:\s*"Bloxwap {re.escape(style.title())}"')
     italic_re = re.compile(r"font-style:\s*italic\b")
-    return [r for r in re.findall(r"@font-face\s*\{([^}]+)\}", css)
+    return [r for r in re.findall(r"@font-face\s*\{([^}]+)\}", stripped)
             if family_re.search(r) and ps + "/" in r and italic_re.search(r)]
 
 
 def main():
-    css = (PUBLIC / "bloxwap-font.css").read_text()
+    css = (PUBLIC / "bloxwap-font.css").read_text(encoding="utf-8")
     checked = 0
     for script, required in REQUIRED.items():
         for style in ("sans", "mono"):
@@ -76,7 +77,7 @@ def main():
             require(path.is_file(), f"{fid}: missing variable font")
             data = path.read_bytes()
             with TTFont(path) as font:
-                cmap = font.getBestCmap()
+                cmap = font.getBestCmap() or {}
                 missing = required - cmap.keys()
                 require(not missing, f"{fid}: missing {', '.join(f'U+{c:04X}' for c in sorted(missing))}")
                 require([(a.axisTag, a.minValue, a.maxValue) for a in font["fvar"].axes]

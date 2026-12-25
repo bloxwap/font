@@ -15,6 +15,8 @@ def union(contours):
 
 def path_polys(path, steps=10):
     """Flatten a pathops path into polygons."""
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"steps must be a positive integer, got {steps!r}")
     polys = []
     cur = []
     last = None
@@ -28,6 +30,8 @@ def path_polys(path, steps=10):
             cur.append(pts[0])
             last = pts[0]
         elif verb == pathops.PathVerb.QUAD:
+            if last is None:
+                raise ValueError("QUAD verb before MOVE")
             p0 = last
             p1, p2 = pts
             for i in range(1, steps + 1):
@@ -37,6 +41,8 @@ def path_polys(path, steps=10):
                             mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]))
             last = p2
         elif verb == pathops.PathVerb.CUBIC:
+            if last is None:
+                raise ValueError("CUBIC verb before MOVE")
             p0 = last
             p1, p2, p3 = pts
             for i in range(1, steps + 1):
@@ -50,6 +56,7 @@ def path_polys(path, steps=10):
             if cur:
                 polys.append(cur)
             cur = []
+            last = None
     if cur:
         polys.append(cur)
     return polys

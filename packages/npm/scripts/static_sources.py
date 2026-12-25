@@ -11,9 +11,11 @@ import json
 import os
 from pathlib import Path
 import re
+import struct
 import tempfile
 from urllib.request import urlopen
 from zipfile import BadZipFile, ZipFile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
@@ -53,6 +55,13 @@ def _safe_relative_path(base, raw_path, description):
     return target
 
 
+def _read_zip_member(zipped, member, description):
+    info = zipped.getinfo(member)
+    if info.file_size > MAX_ZIP_BYTES:
+        raise RuntimeError(f'Archive member exceeds {MAX_ZIP_BYTES} bytes: {description}')
+    return zipped.read(info)
+
+
 def load_lock(path=LOCK):
     try:
         lock = json.loads(path.read_text())
@@ -79,7 +88,7 @@ def lock_sources(tag, downloads=DOWNLOADS, output=LOCK):
         data = archive.read_bytes()
         try:
             with ZipFile(BytesIO(data)) as zipped:
-                if zipped.read(f'{family}/OFL.txt') != (REPO / 'LICENSE').read_bytes():
+                if _read_zip_member(zipped, f'{family}/OFL.txt', f'{asset}:{family}/OFL.txt') != (REPO / 'LICENSE').read_bytes():
                     raise RuntimeError(f'{asset} must carry the repository OFL license')
                 paths = sorted(n for n in zipped.namelist()
                                if n.startswith(f'{family}/woff2/') and n.endswith('.woff2'))
@@ -90,8 +99,12 @@ def lock_sources(tag, downloads=DOWNLOADS, output=LOCK):
                             for variable in variables for label in labels}
                 if not paths or len(paths) != len(set(paths)) or set(paths) != expected:
                     raise RuntimeError(f'Incomplete, unexpected or duplicate static WOFF2 entries in {asset}')
-                files = [dict(path=p, sha256=sha256(zipped.read(p))) for p in paths]
-        except (BadZipFile, KeyError) as error:
+                files = [dict(path=p, sha256=sha256(_read_zip_member(zipped, p, f'{asset}:{p}'))) for p in paths]
+        except (BadZipFile, KeyError, zlib.error, EOFError, struct.error, NotImplementedError, RuntimeError) as error:
+            if isinstance(error, RuntimeError) and (
+                'OFL license' in str(error) or 'Incomplete, unexpected' in str(error) or 'exceeds' in str(error)
+            ):
+                raise
             raise RuntimeError(f'Invalid release archive {asset}: {error}') from error
         families[family] = dict(tag=tag, asset=asset, sha256=sha256(data), files=files,
                                 variableFiles={p.name: sha256(p.read_bytes()) for p in sorted(variables)})
@@ -134,11 +147,16 @@ def fetch_zip(entry, cache=None):
     try:
         with ZipFile(BytesIO(data)) as zipped:
             for file in entry['files']:
-                verify(zipped.read(file['path']), file['sha256'], f"{entry['asset']}:{file['path']}")
+                verify(_read_zip_member(zipped, file['path'], f"{entry['asset']}:{file['path']}"),
+                       file['sha256'], f"{entry['asset']}:{file['path']}")
             license_path = f"{Path(entry['asset']).stem}/OFL.txt"
-            if zipped.read(license_path) != (REPO / 'LICENSE').read_bytes():
+            if _read_zip_member(zipped, license_path, f"{entry['asset']}:{license_path}") != (REPO / 'LICENSE').read_bytes():
                 raise RuntimeError(f"{entry['asset']} must carry the repository OFL license")
-    except (BadZipFile, KeyError) as error:
+    except (BadZipFile, KeyError, zlib.error, EOFError, struct.error, NotImplementedError, RuntimeError) as error:
+        if isinstance(error, RuntimeError) and (
+            'SHA256 mismatch' in str(error) or 'OFL license' in str(error) or 'exceeds' in str(error)
+        ):
+            raise
         raise RuntimeError(f"Invalid release archive {entry['asset']}: {error}") from error
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -157,15 +175,22 @@ def fetch_zip(entry, cache=None):
 
 
 def _resolve_family(family, entry, verify_vars, dist, cache):
+    if not isinstance(entry, dict) or not isinstance(entry.get('files'), list):
+        raise RuntimeError(f'{family}: malformed lock entry')
     if verify_vars:
         variables = entry.get('variableFiles')
-        if not variables:
+        if not isinstance(variables, dict) or not variables:
             raise RuntimeError(f'{family}: missing variable source pins; regenerate the lock')
         directory = REPO / 'apps/docs/public/fonts' / family / 'variable'
-        if {p.name for p in directory.glob('*.woff2')} != set(variables):
-            raise RuntimeError(f'{family}: variable source inventory changed')
+        safe_targets = {}
         for name, expected in variables.items():
-            verify((directory / name).read_bytes(), expected, name)
+            if not isinstance(name, str) or '/' in name:
+                raise RuntimeError(f'Invalid {family} variable source path: {name!r}')
+            safe_targets[name] = (_safe_relative_path(directory, name, f'{family} variable source path'), expected)
+        if {p.name for p in directory.glob('*.woff2')} != set(safe_targets):
+            raise RuntimeError(f'{family}: variable source inventory changed')
+        for name, (target, expected) in safe_targets.items():
+            verify(target.read_bytes(), expected, name)
     archive = None
     out = {}
     for file in entry['files']:
@@ -186,6 +211,9 @@ def resolve_sources(families=None, lock=None, dist=DIST, cache=None):
     """Validate dist first; fetch each missing family's zip once before workers start."""
     locked = lock if lock is not None else load_lock()
     target_families = sorted(families if families is not None else locked['families'])
+    unknown = [f for f in target_families if f not in locked['families']]
+    if unknown:
+        raise RuntimeError(f"Unknown font families in source lock: {', '.join(unknown)}")
     verify_vars = lock is None
     sources = {}
     if len(target_families) <= 1:
@@ -204,8 +232,13 @@ def resolve_sources(families=None, lock=None, dist=DIST, cache=None):
 def read_source(source):
     path, inner, expected, provenance = source
     if inner:
-        with ZipFile(path) as zipped:
-            data = zipped.read(inner)
+        try:
+            with ZipFile(path) as zipped:
+                data = _read_zip_member(zipped, inner, provenance)
+        except (BadZipFile, KeyError, zlib.error, EOFError, struct.error, NotImplementedError, RuntimeError) as error:
+            if isinstance(error, RuntimeError) and 'exceeds' in str(error):
+                raise
+            raise RuntimeError(f'Invalid release archive {path}: {error}') from error
     else:
         data = path.read_bytes()
     return verify(data, expected, provenance)

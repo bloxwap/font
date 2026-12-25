@@ -89,12 +89,12 @@ export async function assemblePackage(options = {}) {
   const fontsDir = join(pkg, 'fonts');
   const cssDir = join(pkg, 'css');
   const [familiesRaw, siteRaw] = await Promise.all([
-    readdir(join(pub, 'fonts')),
+    readdir(join(pub, 'fonts'), { withFileTypes: true }),
     readFile(join(pub, 'bloxwap-font.css'), 'utf8'),
     mkdir(fontsDir, { recursive: true }),
     mkdir(cssDir, { recursive: true }),
   ]);
-  const families = familiesRaw.sort();
+  const families = familiesRaw.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
 
   // Package-relative URLs: no cache-busting query (the npm version does that) and no variable/ folder.
   const site = siteRaw.replace(
@@ -111,7 +111,7 @@ export async function assemblePackage(options = {}) {
       return `url("./fonts/${safeFamily}/${safeFile}")`;
     },
   );
-  const faces = site.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+  const faces = site.replace(/\/\*[\s\S]*?\*\//g, '').match(/@font-face\s*\{[^}]*\}/g) ?? [];
   if (faces.length < 3) throw new Error(`expected @font-face rules in bloxwap-font.css, found ${faces.length}`);
 
   const cssFiles = new Map();
@@ -119,10 +119,11 @@ export async function assemblePackage(options = {}) {
   for (const face of faces) {
     const familyMatch = /font-family:\s*"([^"]+)"/.exec(face);
     if (!familyMatch) throw new Error(`Malformed @font-face rule (missing font-family): ${face}`);
-    const psMatch = /url\("\.\/fonts\/([^/]+)\//.exec(face);
+    const psMatch = /url\("\.\/fonts\/([^/]+)\/([^"]+)"\)/.exec(face);
     if (!psMatch) throw new Error(`Malformed @font-face rule (missing font url): ${face}`);
     const family = familyMatch[1];
-    const ps = psMatch[1];
+    const ps = validateCssAssetSegment(psMatch[1], 'family');
+    validateCssAssetSegment(psMatch[2], 'filename');
     const role = family.includes('Mono') ? 'mono' : family.includes('Pixel') ? 'pixel' : 'sans';
     const suffix = ps.replace(/^Bloxwap(?:Sans|Mono|Pixel)/, '');
     const script = Object.hasOwn(SCRIPT_BY_SUFFIX, suffix) ? SCRIPT_BY_SUFFIX[suffix] : 'core';
@@ -144,6 +145,7 @@ export async function assemblePackage(options = {}) {
       .map((face) => face
         .replace('.latin.woff2', '.woff2')
         .replace(/;?\s*unicode-range:\s*[^;}]+;?/g, (match) => (match.startsWith(';') && match.endsWith(';') ? ';' : '')));
+    if (!complete.length) throw new Error(`no ${role} latin core faces found for ${role}-full.css`);
     cssFiles.set(`${role}-full.css`, header(`${role}: complete core fonts`) + complete.join('\n') + '\n');
   }
 

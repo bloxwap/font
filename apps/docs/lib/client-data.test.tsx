@@ -61,6 +61,9 @@ test('client-data loaders validate, cache valid payloads, and clear cache on fai
     assert.equal(sansOnly.count, 1);
     assert.deepEqual(sansOnly.scripts.map((s) => s.script), ['Latin']);
     assert.equal(decodeGlyphs({ id: 'legacy', glyphs: [{ n: 'a', u: 0x61, c: 'Lowercase', s: 'Latin', a: 600 }] }).length, 1);
+    assert.throws(() => decodeGlyphs({ id: 'mixed', rows: [], glyphs: [] }), /Ambiguous glyph payload/);
+    assert.throws(() => decodeGlyphs({ id: 'oob', categories: ['L'], scripts: ['Lat'], rows: [['a', 0x61, 9, 0, 600]] }), /out of bounds/);
+    assert.throws(() => decodeLanguages({ count: 1, families: ['sans'], scripts: [{ script: 'Latin', count: 1, languages: [{ iso: 'en', name: 'English', autonym: '', speakers: 0, alphabet: '', family: 9 }] }] }), /out of bounds/);
 
     // Non-OK response returns null and evicts cache so retry hits fetch again.
     let retryCount = 0;

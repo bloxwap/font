@@ -21,9 +21,14 @@ def _validate_variations(settings):
 
 
 def shape(blob_face, font_path, text, size, wght, features, lang, script=None, variations=None):
+    if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0 or size > 16384:
+        raise ValueError(f"size must be in (0, 16384], got {size!r}")
+    scale_26_6 = int(round(size * 64))
+    if scale_26_6 < 1:
+        raise ValueError(f"size too small to scale: {size!r}")
     face = hb.Face(blob_face)
     font = hb.Font(face)
-    font.scale = (size * 64, size * 64)
+    font.scale = (scale_26_6, scale_26_6)
     settings = dict(variations or {})
     if wght is not None:
         settings["wght"] = wght
@@ -49,12 +54,15 @@ def shape(blob_face, font_path, text, size, wght, features, lang, script=None, v
 
 def render_lines(font_path, lines, size=64, wght=None, features=(), lang=None, pad=24, fg=0, bg=255,
                  line_gap=1.3, variations=None):
-    if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0:
-        raise ValueError(f"size must be > 0, got {size!r}")
-    if isinstance(pad, bool) or not isinstance(pad, (int, float)) or not math.isfinite(pad) or pad < 0:
-        raise ValueError(f"pad must be >= 0, got {pad!r}")
+    if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0 or size > 16384:
+        raise ValueError(f"size must be in (0, 16384], got {size!r}")
+    if isinstance(pad, bool) or not isinstance(pad, (int, float)) or not math.isfinite(pad) or pad < 0 or pad > 16384:
+        raise ValueError(f"pad must be in [0, 16384], got {pad!r}")
     if isinstance(line_gap, bool) or not isinstance(line_gap, (int, float)) or not math.isfinite(line_gap) or line_gap <= 0:
         raise ValueError(f"line_gap must be > 0, got {line_gap!r}")
+    scale_26_6 = int(round(size * 64))
+    if scale_26_6 < 1:
+        raise ValueError(f"size too small to render: {size!r}")
     settings = dict(variations or {})
     if wght is not None:
         settings["wght"] = wght
@@ -62,7 +70,7 @@ def render_lines(font_path, lines, size=64, wght=None, features=(), lang=None, p
         _validate_variations(settings)
     blob = hb.Blob.from_file_path(font_path)
     ft = freetype.Face(font_path)
-    ft.set_char_size(int(round(size * 64)))
+    ft.set_char_size(scale_26_6)
     if settings:
         try:
             axes = ft.get_variation_info().axes

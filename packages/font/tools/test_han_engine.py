@@ -6,7 +6,8 @@ from bwfont.han import engine
 
 class HanEngineTests(unittest.TestCase):
     def test_parse_path_rejects_malformed_inputs(self):
-        for bad in ("L10 10", "Q10 20 30 40", "C10 20 30 40 50 60", "M10", "M10 L20 30", "m10 10"):
+        for bad in ("L10 10", "Q10 20 30 40", "C10 20 30 40 50 60", "M10", "M10 L20 30", "m10 10",
+                    "M 0 0 Z", "M 0 0 H 50", "M 0 0 V 50", "M 0 0 A 10 10 0 0 1 20 20", "M 1e2 20"):
             with self.assertRaises(ValueError, msg=f"expected ValueError for {bad!r}"):
                 engine.parse_path(bad)
         segs = engine.parse_path("M100 200 L300 400")

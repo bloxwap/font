@@ -386,6 +386,8 @@ def density(g, spec, box):
     than GAPK × stroke between them."""
     f = wf(g)
     Hk, Wk = g.H * f, g.W * f
+    if Hk <= 0 or Wk <= 0:
+        raise ValueError(f"stroke dimensions must be > 0, got Hk={Hk!r}, Wk={Wk!r}")
     bw, bh = box[2] - box[0], box[3] - box[1]
     if isinstance(spec, str):          # kapyeoun: base over a small ㅇ
         base = spec[:-1]

@@ -5,7 +5,7 @@ import json, os, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import ots
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, TTLibError
 from check_unicode import unicode_errors
 
 
@@ -14,9 +14,13 @@ def _check_file(path: Path):
     resolved = path.resolve()
     r = ots.sanitize(str(resolved), "/dev/null", capture_output=True)
     if r.returncode != 0:
-        ots_err = (path.name, (r.stderr or b"").decode()[:300])
-    with TTFont(resolved) as font:
-        uni_errs = [(path.name, error) for error in unicode_errors(font)]
+        ots_err = (path.name, (r.stderr or b"").decode("utf-8", errors="replace")[:300])
+        return ots_err, []
+    try:
+        with TTFont(resolved) as font:
+            uni_errs = [(path.name, error) for error in unicode_errors(font)]
+    except (TTLibError, OSError, KeyError, ValueError) as exc:
+        return (path.name, str(exc)[:300]), []
     return ots_err, uni_errs
 
 
@@ -34,10 +38,10 @@ def _check_family(fam: Path):
     if vf:
         with TTFont(vf[0]) as t:
             info["glyphs"] = len(t.getGlyphOrder())
-            info["codepoints"] = len(t.getBestCmap())
-            info["axes"] = [(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in t["fvar"].axes]
-            gsub = sorted({fr.FeatureTag for fr in t["GSUB"].table.FeatureList.FeatureRecord}) if "GSUB" in t else []
-            gpos = sorted({fr.FeatureTag for fr in t["GPOS"].table.FeatureList.FeatureRecord}) if "GPOS" in t else []
+            info["codepoints"] = len(t.getBestCmap() or ())
+            info["axes"] = [(a.axisTag, a.minValue, a.defaultValue, a.maxValue) for a in t["fvar"].axes] if "fvar" in t else []
+            gsub = sorted({fr.FeatureTag for fr in t["GSUB"].table.FeatureList.FeatureRecord}) if ("GSUB" in t and t["GSUB"].table.FeatureList) else []
+            gpos = sorted({fr.FeatureTag for fr in t["GPOS"].table.FeatureList.FeatureRecord}) if ("GPOS" in t and t["GPOS"].table.FeatureList) else []
             info["features"] = sorted(set(gsub) | set(gpos))
         with tempfile.TemporaryDirectory(prefix="bloxwap-hyperglot-qa-") as tmp:
             out = subprocess.run([str(Path(sys.executable).parent / "hyperglot"), str(vf[0].resolve())],
@@ -50,7 +54,10 @@ def _check_family(fam: Path):
 def main():
     root = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "fonts")
     fams = sorted(p for p in root.iterdir() if p.is_dir())
-    jobs = max(1, min(max(1, len(fams)), int(os.environ.get("JOBS", str(os.cpu_count() or 1)))))
+    try:
+        jobs = max(1, min(max(1, len(fams)), int(os.environ.get("JOBS", str(os.cpu_count() or 1)))))
+    except ValueError:
+        jobs = min(max(1, len(fams)), os.cpu_count() or 1)
     fails = 0
     report = {}
     with ProcessPoolExecutor(max_workers=jobs) as ex:

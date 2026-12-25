@@ -35,17 +35,25 @@ function paeth(a: number, b: number, c: number): number {
   return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
 }
 
+const MAX_PNG_DIM = 16384;
+const MAX_PNG_PIXELS = 16_777_216;
+const PRESERVE_CHUNKS = new Set(['iCCP', 'sRGB', 'gAMA', 'cHRM', 'tRNS']);
+
 /**
  * Losslessly recompress an opaque 8-bit RGBA PNG into 24-bit RGB (color type 2)
- * using per-row adaptive filtering and max zlib compression. Returns the input
- * unchanged if any pixel is non-opaque, the format differs, or output isn't smaller.
+ * using Sub/Up scanline filtering and zlib level 8 compression. Returns the input
+ * unchanged if any pixel is non-opaque, the format differs, the PNG is invalid,
+ * color-profile chunks are present, or the output isn't smaller.
  */
 export function recompressOpaquePngToRgb(png: Buffer): Buffer {
-  if (png.length < 33 || !png.subarray(0, 8).equals(PNG_SIG)) return png;
+  if (!Buffer.isBuffer(png) || png.length < 33 || !png.subarray(0, 8).equals(PNG_SIG)) return png;
 
   let width = 0;
   let height = 0;
   let ihdrSeen = false;
+  let idatSeen = false;
+  let idatEnded = false;
+  let iendSeen = false;
   const idats: Buffer[] = [];
   let offset = 8;
 
@@ -54,10 +62,12 @@ export function recompressOpaquePngToRgb(png: Buffer): Buffer {
     const type = png.toString('ascii', offset + 4, offset + 8);
     const dataStart = offset + 8;
     const dataEnd = dataStart + length;
-    if (dataEnd + 4 > png.length) return png;
+    if (length > 0x7fffffff || dataEnd + 4 > png.length) return png;
+    const expectedCrc = png.readUInt32BE(dataEnd);
+    if (crc32(png.subarray(offset + 4, dataEnd)) !== expectedCrc) return png;
     const data = png.subarray(dataStart, dataEnd);
     if (type === 'IHDR') {
-      if (length !== 13) return png;
+      if (ihdrSeen || offset !== 8 || length !== 13) return png;
       width = data.readUInt32BE(0);
       height = data.readUInt32BE(4);
       const bitDepth = data[8];
@@ -65,23 +75,43 @@ export function recompressOpaquePngToRgb(png: Buffer): Buffer {
       const compression = data[10];
       const filter = data[11];
       const interlace = data[12];
-      if (width === 0 || height === 0 || bitDepth !== 8 || colorType !== 6 || compression !== 0 || filter !== 0 || interlace !== 0) {
+      if (
+        width === 0 || height === 0
+        || width > MAX_PNG_DIM || height > MAX_PNG_DIM
+        || width * height > MAX_PNG_PIXELS
+        || bitDepth !== 8 || colorType !== 6 || compression !== 0 || filter !== 0 || interlace !== 0
+      ) {
         return png;
       }
       ihdrSeen = true;
     } else if (type === 'IDAT') {
+      if (!ihdrSeen || idatEnded) return png;
+      idatSeen = true;
       idats.push(data);
     } else if (type === 'IEND') {
+      if (!ihdrSeen || length !== 0 || dataEnd + 4 !== png.length) return png;
+      iendSeen = true;
       break;
+    } else {
+      if (!ihdrSeen || PRESERVE_CHUNKS.has(type)) return png;
+      if (idatSeen) idatEnded = true;
     }
     offset = dataEnd + 4;
   }
 
-  if (!ihdrSeen || !idats.length) return png;
+  if (!ihdrSeen || !iendSeen || !idats.length) return png;
 
   const rgbaStride = width * 4;
-  const raw = inflateSync(Buffer.concat(idats));
-  if (raw.length !== height * (1 + rgbaStride)) return png;
+  const expectedRaw = height * (1 + rgbaStride);
+  if (!Number.isSafeInteger(expectedRaw) || expectedRaw <= 0) return png;
+
+  let raw: Buffer;
+  try {
+    raw = inflateSync(Buffer.concat(idats), { maxOutputLength: expectedRaw });
+  } catch {
+    return png;
+  }
+  if (raw.length !== expectedRaw) return png;
 
   // Unfilter RGBA scanlines and simultaneously verify 100% opacity while packing 24-bit RGB.
   const rgbStride = width * 3;

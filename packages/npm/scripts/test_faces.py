@@ -66,6 +66,9 @@ def _check_face_binary(task):
                 assert font['post'].formatType == 3.0, face['path']
                 assert font['post'].isFixedPitch == source['post'].isFixedPitch, face['path']
                 assert font['maxp'].numGlyphs == source['maxp'].numGlyphs, face['path']
+                if hasattr(font['maxp'], 'maxZones'):
+                    assert font['maxp'].maxZones == 1, face['path']
+                    assert font['maxp'].maxTwilightPoints == 0, face['path']
                 for stripped in ('fpgm', 'prep', 'cvt '):
                     assert stripped not in font, (face['path'], stripped)
                 assert font['gasp'].gaspRange == {0xFFFF: 0x000A}, face['path']
@@ -200,7 +203,7 @@ def _check_variable_group(task):
 class BuiltFaces(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.manifest = json.loads((ROOT / 'manifest.json').read_text())
+        cls.manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
         cls.sources = resolve_sources()
 
     def test_all_binary_metadata_and_coverage(self):
@@ -340,7 +343,7 @@ class StaticSources(unittest.TestCase):
         from faces import NATIVE_GROUPS, WEIGHTS
         lock = load_lock()
         self.assertEqual(set(lock['families']), {f for fs in NATIVE_GROUPS.values() for f in fs})
-        manifest = json.loads((ROOT / 'manifest.json').read_text())
+        manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
         for family, entry in lock['families'].items():
             web = [f for f in manifest['faces'] if f['format'] == 'woff2' and Path(f['path']).parent.name == family]
             expected = {f'{family}/woff2/{family}-' +
