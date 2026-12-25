@@ -38,7 +38,7 @@ The package includes variable web fonts, Next.js loaders, and static native TTFs
 
 ## Release status
 
-`0.4.1` is the current release on npm and GitHub. Expect breaking changes before `1.0`. See the [changelog](https://bloxwap.github.io/font/docs/changelog/) for release history.
+`0.4.2` is the current release on npm and GitHub. Expect breaking changes before `1.0`. See the [changelog](https://bloxwap.github.io/font/docs/changelog/) for release history.
 
 ## Usage
 

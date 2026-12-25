@@ -38,7 +38,7 @@ Install only `@bloxwap/font` for web, Next.js, Expo, and React Native. All 17 fa
 
 ## Release status
 
-`0.4.1` is the current release on npm and GitHub. Expect breaking changes before `1.0`. See the [changelog](https://bloxwap.github.io/font/docs/changelog/) for full release history.
+`0.4.2` is the current release on npm and GitHub. Expect breaking changes before `1.0`. See the [changelog](https://bloxwap.github.io/font/docs/changelog/) for full release history.
 
 ## Usage
 
@@ -118,7 +118,7 @@ The built-in spacing is tuned for text at every weight, so use `letter-spacing: 
 
 ## Release notes
 
-Recent changes for `0.4.1`, `0.4.0`, `0.3.0`, and `0.2.0` are documented in the [changelog](https://bloxwap.github.io/font/docs/changelog/). Earlier packaging milestones:
+Recent changes for `0.4.2`, `0.4.1`, `0.4.0`, `0.3.0`, and `0.2.0` are documented in the [changelog](https://bloxwap.github.io/font/docs/changelog/). Earlier packaging milestones:
 
 ### 0.1.5
 

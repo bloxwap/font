@@ -3,6 +3,12 @@ title: Changelog
 description: Release history of Bloxwap Font.
 ---
 
+## 0.4.2
+
+- **Smaller native TTFs, subsets, and docs payloads.** Stripped mobile-unused TrueType hinting bytecode/tables and `post` v2.0 glyph names from packaged native TTFs (completing `maxp` v1.0 cleanup with `maxZones = 1` and `maxTwilightPoints = 0`, cutting native TTFs by 33–73% while preserving outlines, metrics, `cmap`, and `GSUB`/`GPOS` shaping), stripped `post` v2.0 glyph names from core variable WOFF2 subsets, compacted docs site JSON data by 61.6%, minified `bloxwap-font.css`, and added lossless RGBA→RGB OG PNG recompression.
+- **Parser, validator, and tooling hardening.** Hardened OG PNG recompression against malformed chunks and zlib bombs, closed validation/decoder mismatches and prototype-key lookups in docs data loaders, hardened `build.mjs` / `faces.py` / `static_sources.py` / `verify_release.py` and Python font tooling against malformed inputs, and added deterministic regression tests across JS/TS and Python suites.
+- **CI, test determinism, and documentation sync.** Parallelized CI validation and packaging jobs, eliminated flaky test patterns, removed dead code and retired experiment shims, and synchronized README/docs references. Font binaries continue to reuse the immutable `v0.4.0` font release.
+
 ## 0.4.1
 
 - **CI/CD and release supply-chain hardening.** Bound `publish_npm.yml` (`release` and `workflow_dispatch`) strictly to the exact dereferenced `v<version>` git tag commit on `origin/main`, eliminated artifact script execution inside the OIDC-privileged publish job with SHA-256 tarball attestation, migrated `font-quality.yml` PR jobs off persistent self-hosted runners onto ephemeral `ubuntu-24.04` runners, removed `.github/scripts/macos-python.sh` (`curl | sh`), pinned Bun via `packageManager` with `no-cache: true` and removed mutable Actions caches from `docs.yml`, and locked Python CI/toolchain installs with SHA-256 hashes (`--require-hashes`).
