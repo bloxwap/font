@@ -1,12 +1,7 @@
 """Latin lowercase skeletons."""
 from __future__ import annotations
 
-import math
-
-from ..skeleton import glyph, mirror_x, mirror_y, G
-
-JOIN = 0.52      # legacy taper width where strokes started on a stem (kept for importers;
-                 # new drawing rides the stem instead: see LEAD, arch(), bowl_left())
+from ..skeleton import glyph, mirror_x, G
 
 
 def rot180(cx, cy):

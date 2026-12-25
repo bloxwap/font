@@ -1,7 +1,8 @@
 'use client';
 
-import { memo, useEffect, useRef, useState, type ClipboardEvent } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Range, Switch } from '@/components/ui/controls';
+import { plainPaste } from '@/lib/plain-paste';
 import type { Axis } from '@/lib/types';
 
 const ITEMS: [string, string, string][] = [['BTC', '67,421', '+1.9%'], ['ETH', '3,512', '−0.6%'], ['SOL', '148.21', '+4.2%'], ['HYPE', '38.17', '+12.4%'], ['XAU', '2,634', '+0.3%'], ['NVDA', '131.26', '−1.1%']];
@@ -28,11 +29,6 @@ const PixelMarquee = memo(function PixelMarquee() {
   }, []);
   return <div ref={ref} className="marquee" aria-hidden="true"><div ref={trackRef} className="marquee-track">{MARQUEE_CONTENT}</div></div>;
 });
-
-export function plainPaste(event: ClipboardEvent<HTMLElement>) {
-  event.preventDefault();
-  document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
-}
 
 /** Bloxwap Pixel: an editable scoreboard with the wght and ROND axes, plus a ticker marquee. */
 export function PixelSpecimen({ axes, hasItalic }: { axes: Axis[]; hasItalic: boolean }) {

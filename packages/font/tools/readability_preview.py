@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render compiled font UI specimens at every static weight.
 
-Run after building changed families:
-  .venv/bin/python tools/readability_preview.py --out /tmp/bloxwap-readability
+Run after building changed families (static WOFF2s live in packages/font/fonts/):
+  .venv/bin/python tools/readability_preview.py --fonts fonts --out /tmp/bloxwap-readability
 
 This is a visual review aid, not an accessibility conformance test. It uses
 FreeType via Pillow for Latin, and render.py's HarfBuzz/FreeType for script

@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import math
 
-from ..skeleton import glyph, derive, G, mirror_x, mirror_y, shift, scale_about
+from ..skeleton import glyph, derive, G, mirror_x, shift, scale_about
 from . import latin_lower as LL       # noqa: F401  (ensures lowercase is registered)
 from . import latin_upper as LU       # noqa: F401
-from .latin_lower import JOIN, LEAD, arch, bowl_left, rot180  # noqa: F401
+from .latin_lower import LEAD, arch, bowl_left, rot180
 
 DIAG = 0.92
 KR = 0.6
@@ -286,12 +286,11 @@ def _rev(c):
     return (c[3], c[2], c[1], c[0])
 
 
-def hook_top(g: G, xe, yt, xt, ye, tail=0):
+def hook_top(g: G, xe, yt, xt, ye):
     """Top of ƈ Ƈ Ɠ: the bowl's top curve carries on up and out into a short
     round hook -- one smooth rise (no flat run, no S-step) from the bowl's top
     extreme (xe, yt) to a round-capped tip at skeleton (xt, ye), arriving
-    nearly upright.  Returns the pen, travelling left at (xe, yt).
-    `tail` is accepted for compatibility and ignored."""
+    nearly upright.  Returns the pen, travelling left at (xe, yt)."""
     return g.pen(xt, ye).to(xe, yt, (-0.2, -1), "l", k=0.62, k2=0.5)
 
 

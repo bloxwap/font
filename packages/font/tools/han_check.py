@@ -78,7 +78,7 @@ if a.radicals:
     sys.exit(0)
 
 if a.ids_only:
-    from bwfont.han.engine import DECOMP, COMPONENTS, parse_ids, IDC
+    from bwfont.han.engine import DECOMP, COMPONENTS, parse_ids
     missing_ids, mism, unknown = [], [], collections.Counter()
     def vcount(x, depth=0, stack=()):
         """virtual stroke count; None if unknown"""

@@ -11,8 +11,6 @@ import math
 
 from .core import (AH, D, DESC, DGAP, DIAG, JS, JY, KH, LW, ST, T, Ctx, gw, mk_hamza, stamp)
 
-JOIN = 0.52
-
 
 # ---------------------------------------------------------------------------
 # shared constructions
@@ -857,7 +855,7 @@ RASM = {
     "hehdo": (r_hehdo, "D"),
     "hehgoal": (r_hehgoal, "D"),
     "hehgoalR": (r_hehgoal, "R"),
-    "waw": (r_waw, "D" if False else "R"),
+    "waw": (r_waw, "R"),
     "hamza": (r_hamza, "U"),
     "highhamza": (r_highhamza, "U"),
 }

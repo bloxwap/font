@@ -10,7 +10,7 @@ import { DEFAULT_ON, enableKnownFeature, featureRank } from '@/lib/features';
 import { loadFamily, loadGlyphs, useAsync, TESTER_EVENT, type TesterRequest } from '@/lib/client-data';
 import { bwTracking } from '@/lib/tracking';
 import type { FeatureSummary, TesterFamily } from '@/lib/types';
-import { plainPaste } from './pixel-specimen';
+import { plainPaste } from '@/lib/plain-paste';
 
 const SAMPLES: Record<string, string> = {
   pangram: 'Fast fox, quiet charts: 0.25 BTC at $67,421.',
@@ -59,8 +59,13 @@ const FeatureButtons = memo(function FeatureButtons({
 function scriptSample(meta: TesterFamily | undefined): string | null {
   if (!meta?.companion) return null;
   if (meta.id.endsWith('-jp')) return 'あいうえお アイウエオ 日本語';
-  const script = meta.scripts.find((s) => SCRIPT_SAMPLES[s]);
+  const script = meta.scripts.find((s) => Object.hasOwn(SCRIPT_SAMPLES, s));
   return script ? SCRIPT_SAMPLES[script]! : null;
+}
+
+function sortedFeatures(meta: TesterFamily | undefined): FeatureSummary[] {
+  const list = meta?.features.length ? meta.features : FALLBACK_FEATURES.map((tag) => ({ tag, label: '' }));
+  return list.slice().sort((a, b) => featureRank(a.tag) - featureRank(b.tag) || a.tag.localeCompare(b.tag));
 }
 
 function initialFeatures(list: FeatureSummary[]): Record<string, boolean> {
@@ -91,12 +96,12 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
   const textRef = useRef<HTMLDivElement>(null);
   const sampleGeneration = useRef(0);
 
-  const featureList = useMemo(() => {
-    const list = meta?.features.length ? meta.features : FALLBACK_FEATURES.map((tag) => ({ tag, label: '' }));
-    return list.slice().sort((a, b) => featureRank(a.tag) - featureRank(b.tag) || a.tag.localeCompare(b.tag));
-  }, [meta]);
-  const [features, setFeatures] = useState<Record<string, boolean>>(() => initialFeatures(featureList));
-  useEffect(() => { setFeatures(initialFeatures(featureList)); }, [featureList]);
+  const featureList = useMemo(() => sortedFeatures(meta), [meta]);
+  const [featureState, setFeatureState] = useState<{ familyId: string; values: Record<string, boolean> }>(() => ({
+    familyId: families[0]?.id ?? 'sans',
+    values: initialFeatures(featureList),
+  }));
+  const features = featureState.familyId === familyId ? featureState.values : initialFeatures(featureList);
 
   const wa = meta?.axes.find((a) => a.tag === 'wght');
   const ra = meta?.axes.find((a) => a.tag === 'ROND');
@@ -137,12 +142,13 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
       return;
     }
     if (kind === 'script') { replaceText(scriptSample(target) ?? SAMPLES.pangram!); return; }
-    replaceText(SAMPLES[kind] ?? SAMPLES.pangram!);
+    replaceText(Object.hasOwn(SAMPLES, kind) ? SAMPLES[kind]! : SAMPLES.pangram!);
   }, [byId, replaceText]);
 
   const chooseFamily = useCallback((id: string) => {
     setFamilyId(id);
     const target = byId.get(id);
+    setFeatureState({ familyId: id, values: initialFeatures(sortedFeatures(target)) });
     if (sample === 'charset') void applySample('charset', id);
     else if (target?.companion && scriptSample(target)) void applySample('script', id);
     else if (sample === 'script') void applySample('pangram', id);
@@ -151,13 +157,23 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
   // Requests from the glyph browser and language list (same page), or ?family=&text=&lang= links.
   const handleRequest = useCallback((request: TesterRequest, scroll: boolean) => {
     sampleGeneration.current++;
-    if (request.family && byId.has(request.family)) setFamilyId(request.family);
+    const nextFamily = request.family && byId.has(request.family) ? request.family : null;
+    if (nextFamily) setFamilyId(nextFamily);
     if (request.lang !== undefined) { setLang(request.lang); setExtraLang(request.lang || null); }
     if (request.text) { setSample('custom'); replaceText(request.text); }
     setView('text');
-    if (request.feature) {
+    if (nextFamily || request.feature) {
       const tag = request.feature;
-      window.setTimeout(() => setFeatures((f) => enableKnownFeature(f, tag)), 60);
+      setFeatureState((current) => {
+        const targetFamily = nextFamily ?? current.familyId;
+        const base = targetFamily === current.familyId
+          ? current.values
+          : initialFeatures(sortedFeatures(byId.get(targetFamily)));
+        return {
+          familyId: targetFamily,
+          values: tag ? enableKnownFeature(base, tag) : base,
+        };
+      });
     }
     if (scroll) {
       document.getElementById('tester')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
@@ -176,16 +192,17 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
   }, [handleRequest]);
 
   const toggleFeature = useCallback((tag: string) => {
-    setFeatures((current) => {
-      const next = { ...current, [tag]: !current[tag] };
+    setFeatureState((current) => {
+      const base = current.familyId === familyId ? current.values : initialFeatures(featureList);
+      const next = { ...base, [tag]: !base[tag] };
       // tnum and pnum are mutually exclusive
       if (next[tag] && (tag === 'tnum' || tag === 'pnum')) {
         const other = tag === 'tnum' ? 'pnum' : 'tnum';
         if (Object.hasOwn(next, other)) next[other] = false;
       }
-      return next;
+      return { familyId, values: next };
     });
-  }, []);
+  }, [familyId, featureList]);
 
   const requestFeatureDetails = useCallback(() => setDetailFamilyId(familyId), [familyId]);
 
@@ -201,7 +218,7 @@ export function TypeTester({ families }: { families: TesterFamily[] }) {
 
   function reset() {
     setSize(window.innerWidth < 600 ? 44 : 72); setWght(400); setRond(ra?.default ?? 0); setItalic(false);
-    setLh(1.15); setLs(0); setAlign('left'); setLang(''); setExtraLang(null); setFeatures(initialFeatures(featureList));
+    setLh(1.15); setLs(0); setAlign('left'); setLang(''); setExtraLang(null); setFeatureState({ familyId, values: initialFeatures(featureList) });
   }
 
   const featureCss = Object.entries(features).filter(([tag, on]) => on !== DEFAULT_ON.has(tag)).map(([tag, on]) => `"${tag}" ${on ? 1 : 0}`).join(', ');

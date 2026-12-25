@@ -23,7 +23,6 @@ left between neighbouring cells).
 """
 from __future__ import annotations
 
-import unicodedata
 from dataclasses import dataclass, field
 
 from fontTools import agl
@@ -85,12 +84,23 @@ def add(d: PixelDef):
     return d
 
 
+def _parse_codepoint(token: str) -> int:
+    if not token.startswith("U+") or len(token) < 3:
+        raise ValueError(f"expected U+XXXX codepoint token, got {token!r}")
+    cp = int(token[2:], 16)
+    if not (0 <= cp <= 0x10FFFF) or (0xD800 <= cp <= 0xDFFF):
+        raise ValueError(f"codepoint out of Unicode scalar range: {token!r}")
+    return cp
+
+
 def _parse_header_token(tok):
     if "=" in tok and len(tok) > 1:
         name, cps = tok.split("=", 1)
-        return name, [int(c[2:], 16) for c in cps.split(",")]
+        if not name or not cps:
+            raise ValueError(f"malformed header token: {tok!r}")
+        return name, [_parse_codepoint(c) for c in cps.split(",")]
     if tok.startswith("U+") and len(tok) > 3:
-        cp = int(tok[2:], 16)
+        cp = _parse_codepoint(tok)
         return name_for(cp), [cp]
     if len(tok) == 1:
         cp = ord(tok)
@@ -177,13 +187,6 @@ def shift(pix, dx=0, dy=0):
     return {(x + dx * CELL, r + dy) for x, r in pix}
 
 
-def union(*ps):
-    out = set()
-    for p in ps:
-        out |= set(p)
-    return out
-
-
 def derive(name, cps, pix, **kw):
     if isinstance(cps, int):
         cps = [cps]
@@ -202,17 +205,3 @@ def alias(cp, src, dx=0, dy=0):
 
 def char_name(ch):
     return name_for(ord(ch))
-
-
-def rows_of(pix):
-    return sorted({r for _, r in pix})
-
-
-def describe(name):
-    d = REG[name]
-    rs = rows_of(d.pix)
-    xs = sorted({x for x, _ in d.pix})
-    out = []
-    for r in range(max(rs), min(rs) - 1, -1):
-        out.append(f"{r:3d} " + "".join("#" if (x, r) in d.pix else "." for x in range(0, ADV + 1, CELL)))
-    return "\n".join(out)

@@ -111,7 +111,7 @@ test('packaged renames variable axis brackets and preserves static names', () =>
 
 test('validateCssAssetSegment and assemblePackage reject CSS injection and path traversal', async () => {
   assert.equal(validateCssAssetSegment('BloxwapSans-Variable.woff2', 'filename'), 'BloxwapSans-Variable.woff2');
-  for (const bad of ['', '../escape.woff2', 'a/b.woff2', 'a\\b.woff2', 'foo");body{color:red', 'line\nbreak.woff2']) {
+  for (const bad of ['', '.', null, 123, '../escape.woff2', 'a/b.woff2', 'a\\b.woff2', 'foo");body{color:red', 'line\nbreak.woff2']) {
     assert.throws(() => validateCssAssetSegment(bad, 'filename'), /Invalid CSS asset filename/);
   }
   await withTempFixture(async ({ repo, pkg, pub }) => {
@@ -212,7 +212,7 @@ test('assemblePackage syncs fonts, rewrites CSS exports, prunes stale files, and
     const fontDirs = (await readdir(join(pkg, 'fonts'))).sort();
     assert.deepEqual(fontDirs, ['BloxwapMono', 'BloxwapMonoJP', 'BloxwapPixel', 'BloxwapSans', 'BloxwapSansArabic']);
     const sansFiles = (await readdir(join(pkg, 'fonts/BloxwapSans'))).sort();
-    assert.deepEqual(sansFiles, ['BloxwapSans-Variable.latin.woff2', 'BloxwapSans-Variable.woff2', 'LICENSE']);
+    assert.deepEqual(sansFiles, ['BloxwapSans-Variable.latin.woff2', 'BloxwapSans-Variable.woff2']);
 
     const cssFiles = (await readdir(join(pkg, 'css'))).sort();
     assert.deepEqual(cssFiles, [
@@ -235,11 +235,11 @@ test('assemblePackage syncs fonts, rewrites CSS exports, prunes stale files, and
     assert.ok(mainCss.includes('Every Bloxwap Font family.'));
 
     const sansScripts = await readFile(join(pkg, 'sans-scripts.css'), 'utf8');
-    assert.ok(sansScripts.includes('font-family: "Bloxwap Sans Scripts";'));
+    assert.match(sansScripts, /font-family:\s*"Bloxwap Sans Scripts"/);
     assert.ok(!sansScripts.includes('BloxwapSans/'));
 
     const monoScripts = await readFile(join(pkg, 'mono-scripts.css'), 'utf8');
-    assert.ok(monoScripts.includes('font-family: "Bloxwap Mono Scripts";'));
+    assert.match(monoScripts, /font-family:\s*"Bloxwap Mono Scripts"/);
     assert.ok(monoScripts.includes('BloxwapMonoJP'));
 
     const sansFull = await readFile(join(pkg, 'css/sans-full.css'), 'utf8');
@@ -288,6 +288,113 @@ test('assemblePackage validates @font-face count and required companion scripts'
       assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
       /no Sans companion faces found/,
     );
+
+    // Missing Mono companions after valid Sans companions must not leak sans-scripts.css or reject unhandled.
+    const noMonoCompanions = [
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSansArabic/variable/BloxwapSansArabic%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Pixel"; src: url("fonts/BloxwapPixel/variable/subsets/BloxwapPixel%5BROND,wght%5D.latin.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), noMonoCompanions);
+    let unhandled = null;
+    const onUnhandled = (err) => { unhandled = err; };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      await assert.rejects(
+        assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+        /no Mono companion faces found/,
+      );
+      await new Promise((r) => setImmediate(r));
+      assert.equal((await readdir(pkg)).includes('sans-scripts.css'), false);
+      await mkdir(join(pkg, 'sans-scripts.css'), { recursive: true });
+      await assert.rejects(
+        assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+        /no Mono companion faces found/,
+      );
+      await new Promise((r) => setImmediate(r));
+      assert.equal(unhandled, null);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+      await rm(join(pkg, 'sans-scripts.css'), { recursive: true, force: true });
+    }
+
+    // Object.prototype suffix (e.g. toString) must fall back to core, not create bogus CSS files.
+    const protoSuffix = [
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSanstoString/variable/BloxwapSanstoString%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMonoJP/variable/BloxwapMonoJP%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Pixel"; src: url("fonts/BloxwapPixel/variable/subsets/BloxwapPixel%5BROND,wght%5D.latin.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), protoSuffix);
+    await assemblePackage({ pkg, repo, pub, runFaces: () => {} });
+    const protoCssFiles = await readdir(join(pkg, 'css'));
+    assert.equal(protoCssFiles.some((f) => f.includes('function') || f.includes('toString')), false);
+
+    // Malformed percent-encoding throws a validation Error rather than raw URIError.
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/BloxwapSans%ZZ.woff2") format("woff2"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof URIError) && /Invalid CSS asset filename/.test(err.message),
+    );
+
+    // Malformed @font-face rules and missing core role throw descriptive Errors rather than TypeErrors.
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { src: url("fonts/BloxwapSans/variable/BloxwapSans%5Bwght%5D.woff2") format("woff2"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof TypeError) && /Malformed @font-face rule/.test(err.message),
+    );
+
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: local("Arial"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof TypeError) && /Malformed @font-face rule/.test(err.message),
+    );
+
+    const missingPixelCore = [
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSansArabic/variable/BloxwapSansArabic%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMonoJP/variable/BloxwapMonoJP%5Bwght%5D.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), missingPixelCore);
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      (err) => err instanceof Error && !(err instanceof TypeError) && /no pixel core faces found/.test(err.message),
+    );
+    // Stray non-directory files in public/fonts and commented @font-face rules must not break assembly,
+    // and pre-relative ./fonts/ URLs must still enforce segment validation.
+    await writeFile(join(pub, 'fonts/.DS_Store'), 'junk');
+    const withComment = [
+      '/* @font-face { font-family: "Bloxwap Sans"; src: url("./fonts/../../../etc/passwd"); } */',
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSans/variable/subsets/BloxwapSans%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Sans"; src: url("fonts/BloxwapSansArabic/variable/BloxwapSansArabic%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMono/variable/subsets/BloxwapMono%5Bwght%5D.latin.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Mono"; src: url("fonts/BloxwapMonoJP/variable/BloxwapMonoJP%5Bwght%5D.woff2") format("woff2"); }`,
+      `@font-face { font-family: "Bloxwap Pixel"; src: url("fonts/BloxwapPixel/variable/subsets/BloxwapPixel%5BROND,wght%5D.latin.woff2") format("woff2"); }`,
+    ].join('\n');
+    await writeFile(join(pub, 'bloxwap-font.css'), withComment);
+    const commentedResult = await assemblePackage({ pkg, repo, pub, runFaces: () => {} });
+    assert.deepEqual(commentedResult, { faces: 5, families: 5 });
+
+    await writeFile(
+      join(pub, 'bloxwap-font.css'),
+      '@font-face { font-family: "Bloxwap Sans"; src: url("./fonts/BloxwapSans/bad..escape.woff2") format("woff2"); }\n'.repeat(3),
+    );
+    await assert.rejects(
+      assemblePackage({ pkg, repo, pub, runFaces: () => {} }),
+      /Invalid CSS asset filename/,
+    );
   });
 });
 
@@ -299,16 +406,14 @@ test('runFaces and CLI entrypoint invoke scripts/faces.py directly', async () =>
       `from pathlib import Path\nPath(${JSON.stringify(marker)}).write_text("ok")\n`,
     );
 
-    // Exercise default python3 resolution in runFaces() with clean system PATH.
+    // Exercise default python3 resolution in runFaces() without overriding system PATH.
     const prevPython = process.env.FONT_PYTHON;
-    const prevPath = process.env.PATH;
     delete process.env.FONT_PYTHON;
-    process.env.PATH = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin';
     try {
       runFaces(pkg);
     } finally {
       if (prevPython !== undefined) process.env.FONT_PYTHON = prevPython;
-      if (prevPath !== undefined) process.env.PATH = prevPath;
+      else delete process.env.FONT_PYTHON;
     }
     assert.equal(await readFile(marker, 'utf8'), 'ok');
 
@@ -318,15 +423,34 @@ test('runFaces and CLI entrypoint invoke scripts/faces.py directly', async () =>
       encoding: 'utf8',
       env: {
         ...process.env,
-        PATH: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin',
         BLOXWAP_NPM_PKG: pkg,
         BLOXWAP_NPM_REPO: repo,
         BLOXWAP_NPM_PUB: pub,
-        FONT_PYTHON: 'python3',
+        FONT_PYTHON: process.env.FONT_PYTHON || 'python3',
       },
     });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /@bloxwap\/font: 5 @font-face rules, 5 families/);
     assert.equal(await readFile(marker, 'utf8'), 'ok');
   });
+});
+
+test('CI workflows and scripts contain no unverified curl-pipe-sh execution', async () => {
+  const githubDir = fileURLToPath(new URL('../../../.github', import.meta.url));
+  const walk = async (dir) => {
+    const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+    const files = [];
+    for (const entry of entries) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) files.push(...await walk(full));
+      else if (entry.isFile()) files.push(full);
+    }
+    return files;
+  };
+  const files = await walk(githubDir);
+  assert.ok(files.length > 0, 'expected workflow files under .github/');
+  for (const file of files) {
+    const content = await readFile(file, 'utf8');
+    assert.doesNotMatch(content, /\bcurl\b[^\n|]*\|\s*(?:ba)?sh\b/, `unverified curl | sh in ${file}`);
+  }
 });

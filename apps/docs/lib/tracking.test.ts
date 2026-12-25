@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BW_TRACKING_FLOOR, bwTracking, bwTrackingCss } from './tracking';
+import { BW_TRACKING_FLOOR, bwTracking } from './tracking';
 
 const near = (actual: number, expected: number, label: string) =>
   assert.ok(Math.abs(actual - expected) <= 0.001 + 1e-9, `${label}: expected ${expected}, got ${actual}`);
@@ -38,15 +38,20 @@ test('bwTracking eases with weight and tightens with size', () => {
   }
 });
 
-test('bwTracking is never negative at 12px and below', () => {
+test('bwTracking is never negative at 12px and below and avoids -0', () => {
   for (let size = 6; size <= 12; size += 0.5) {
     for (let weight = 100; weight <= 900; weight += 100) assert.ok(bwTracking(size, weight) >= 0, `${size}px/${weight}`);
   }
+  assert.equal(bwTracking(13), 0);
+  assert.ok(!Object.is(bwTracking(13), -0));
 });
 
-test('bwTrackingCss formats em values and zero', () => {
-  assert.equal(bwTrackingCss(36, 600), '-0.011em');
-  assert.equal(bwTrackingCss(10), '0.01em');
-  assert.equal(bwTrackingCss(13), '0');
-  assert.ok(!Object.is(bwTracking(13), -0));
+test('bwTracking handles non-finite and negative boundary inputs without NaN or Infinity', () => {
+  assert.equal(bwTracking(Number.NaN, 400), 0);
+  assert.equal(bwTracking(Number.POSITIVE_INFINITY, 400), 0);
+  assert.equal(bwTracking(Number.NEGATIVE_INFINITY, 400), 0);
+  assert.equal(bwTracking(24, Number.NaN), bwTracking(24, 400));
+  assert.equal(bwTracking(24, Number.POSITIVE_INFINITY), bwTracking(24, 400));
+  const clamped = bwTracking(-5000, 400);
+  assert.ok(Number.isFinite(clamped) && clamped === bwTracking(0, 400));
 });

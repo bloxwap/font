@@ -63,18 +63,39 @@ def _check_face_binary(task):
             source_bytes = _read_raw_source(source_input)
             with TTFont(BytesIO(source_bytes), recalcBBoxes=False, lazy=True) as source:
                 assert face['sourceWeight'] == source['OS/2'].usWeightClass, face['path']
-                assert font.getGlyphOrder() == source.getGlyphOrder(), face['path']
-                tables = ('glyf', 'hmtx', 'cmap', 'fpgm', 'prep', 'cvt ') if verify_glyf else ('hmtx', 'cmap', 'fpgm', 'prep', 'cvt ')
-                for table in tables:
+                assert font['post'].formatType == 3.0, face['path']
+                assert font['post'].isFixedPitch == source['post'].isFixedPitch, face['path']
+                assert font['maxp'].numGlyphs == source['maxp'].numGlyphs, face['path']
+                if hasattr(font['maxp'], 'maxZones'):
+                    assert font['maxp'].maxZones == 1, face['path']
+                    assert font['maxp'].maxTwilightPoints == 0, face['path']
+                for stripped in ('fpgm', 'prep', 'cvt '):
+                    assert stripped not in font, (face['path'], stripped)
+                assert font['gasp'].gaspRange == {0xFFFF: 0x000A}, face['path']
+                for table in ('hmtx', 'cmap'):
                     if table in source:
                         assert font.getTableData(table) == source.getTableData(table), (face['path'], table)
-                if not verify_glyf and 'glyf' in source:
+                source_cmap = source.getBestCmap()
+                assert cmap.keys() == source_cmap.keys(), face['path']
+                for cp, gname in cmap.items():
+                    assert font.getGlyphID(gname) == source.getGlyphID(source_cmap[cp]), (face['path'], hex(cp))
+                if verify_glyf and 'glyf' in source:
+                    font_glyf = font['glyf']
+                    source_glyf = source['glyf']
+                    font_order = font.getGlyphOrder()
+                    source_order = source.getGlyphOrder()
+                    for fg, sg in zip(font_order, source_order):
+                        g_out = font_glyf[fg]
+                        g_src = source_glyf[sg]
+                        assert g_out.getCoordinates(font_glyf) == g_src.getCoordinates(source_glyf), (face['path'], sg, 'glyf')
+                        if hasattr(g_out, 'program'):
+                            assert g_out.program.getBytecode() == b'', (face['path'], sg, 'bytecode')
+                elif 'glyf' in source:
                     assert 'glyf' in font and len(font.reader['glyf']) > 0, face['path']
                     for attr in ('numGlyphs', 'maxPoints', 'maxContours'):
                         assert getattr(font['maxp'], attr) == getattr(source['maxp'], attr), (face['path'], attr)
                     for attr in ('unitsPerEm', 'xMin', 'yMin', 'xMax', 'yMax'):
                         assert getattr(font['head'], attr) == getattr(source['head'], attr), (face['path'], attr)
-                assert cmap == source.getBestCmap(), face['path']
                 for table in ('GSUB', 'GPOS'):
                     if table in source:
                         assert ([r.ScriptTag for r in font[table].table.ScriptList.ScriptRecord]
@@ -182,7 +203,7 @@ def _check_variable_group(task):
 class BuiltFaces(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.manifest = json.loads((ROOT / 'manifest.json').read_text())
+        cls.manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
         cls.sources = resolve_sources()
 
     def test_all_binary_metadata_and_coverage(self):
@@ -322,7 +343,7 @@ class StaticSources(unittest.TestCase):
         from faces import NATIVE_GROUPS, WEIGHTS
         lock = load_lock()
         self.assertEqual(set(lock['families']), {f for fs in NATIVE_GROUPS.values() for f in fs})
-        manifest = json.loads((ROOT / 'manifest.json').read_text())
+        manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8'))
         for family, entry in lock['families'].items():
             web = [f for f in manifest['faces'] if f['format'] == 'woff2' and Path(f['path']).parent.name == family]
             expected = {f'{family}/woff2/{family}-' +

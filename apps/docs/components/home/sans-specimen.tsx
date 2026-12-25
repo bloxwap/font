@@ -26,12 +26,12 @@ const EditorialCard = memo(function EditorialCard() {
   </article>;
 });
 
-interface Row { sym: string; name: string; open: number; px: number; flash: 0 | 1 | -1; tick: number }
+interface Row { sym: string; name: string; open: number; px: number; flash: 0 | 1 | -1 }
 
 /** Bloxwap Sans in a trading UI: a live watchlist (tabular figures toggle), an order ticket and a big price. */
 export function SansSpecimen() {
   const [tabular, setTabular] = useState(true);
-  const [rows, setRows] = useState<Row[]>(() => TICKER.map(([sym, name, px], i) => ({ sym, name, px, open: px * (1 + DRIFT[i]!), flash: 0, tick: 0 })));
+  const [rows, setRows] = useState<Row[]>(() => TICKER.map(([sym, name, px], i) => ({ sym, name, px, open: px * (1 + DRIFT[i]!), flash: 0 })));
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function SansSpecimen() {
         const i = Math.floor(Math.random() * next.length);
         const r = next[i]!;
         const step = (Math.random() - 0.48) * r.px * 0.0016;
-        next[i] = { ...r, px: Math.max(0.01, r.px + step), flash: step >= 0 ? 1 : -1, tick: r.tick + 1 };
+        next[i] = { ...r, px: Math.max(0.01, r.px + step), flash: step >= 0 ? 1 : -1 };
       }
       return next;
     });
@@ -73,7 +73,7 @@ export function SansSpecimen() {
     <article className="card card-ticker span-5" aria-labelledby="ticker-title">
       <div className="card-bar">
         <h3 id="ticker-title" className="card-title">Watchlist</h3>
-        <Switch label={<><code>tnum</code> tabular</>} checked={tabular} onChange={setTabular} />
+        <Switch label={<><code>tabular-nums</code></>} checked={tabular} onChange={setTabular} />
       </div>
       <div className="hig-table-scroll" role="region" tabIndex={0} aria-label="Watchlist table, horizontally scrollable">
       <table className="ticker">
@@ -88,7 +88,7 @@ export function SansSpecimen() {
         })}</tbody>
       </table>
       </div>
-      <p className="card-foot">Toggle <code>tnum</code> off to watch proportional figures shift as prices tick.</p>
+      <p className="card-foot">Toggle <code>tabular-nums</code> off (enabling <code>pnum</code>) to watch proportional figures shift as prices tick.</p>
     </article>
 
     <article className="card card-order span-5" aria-label="Order ticket sample">

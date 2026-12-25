@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import { CopyTextButton } from '@/components/ui/copy-text-button';
 
-export const PACKAGE = '@bloxwap/font';
+const PACKAGE = '@bloxwap/font';
 
 const managers = [
   { name: 'bun', command: `bun add ${PACKAGE}` },

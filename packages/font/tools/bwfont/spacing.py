@@ -23,6 +23,8 @@ def profile(polys, ys):
     y1s = []
     for poly in polys:
         arr = poly if isinstance(poly, np.ndarray) else np.asarray(poly, dtype=np.float64)
+        if arr.ndim != 2 or len(arr) < 2:
+            continue
         nxt = np.empty_like(arr)
         nxt[:-1] = arr[1:]
         nxt[-1] = arr[0]

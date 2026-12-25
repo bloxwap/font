@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from . import art
-from .art import PixelDef, add, parse, derive, alias, shift, mirror, flip, name_for, CELL
+from .art import PixelDef, add, parse, derive, alias, name_for
 
 ASCII1 = """
 :   !     "     #     $     %     &     '     (     )     *     +     ,     -     .     /

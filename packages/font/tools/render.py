@@ -7,20 +7,33 @@ usage: render.py FONT OUT.png "text|second line" [--size 64] [--wght 400]
 from __future__ import annotations
 
 import argparse
+import math
 
 import freetype
 import uharfbuzz as hb
 from PIL import Image
 
 
+def _validate_variations(settings):
+    for tag, val in settings.items():
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val):
+            raise ValueError(f"variation axis {tag!r} must be a finite number, got {val!r}")
+
+
 def shape(blob_face, font_path, text, size, wght, features, lang, script=None, variations=None):
+    if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0 or size > 16384:
+        raise ValueError(f"size must be in (0, 16384], got {size!r}")
+    scale_26_6 = int(round(size * 64))
+    if scale_26_6 < 1:
+        raise ValueError(f"size too small to scale: {size!r}")
     face = hb.Face(blob_face)
     font = hb.Font(face)
-    font.scale = (size * 64, size * 64)
+    font.scale = (scale_26_6, scale_26_6)
     settings = dict(variations or {})
     if wght is not None:
         settings["wght"] = wght
     if settings:
+        _validate_variations(settings)
         font.set_variations(settings)
     buf = hb.Buffer()
     buf.add_str(text)
@@ -41,12 +54,23 @@ def shape(blob_face, font_path, text, size, wght, features, lang, script=None, v
 
 def render_lines(font_path, lines, size=64, wght=None, features=(), lang=None, pad=24, fg=0, bg=255,
                  line_gap=1.3, variations=None):
-    blob = hb.Blob.from_file_path(font_path)
-    ft = freetype.Face(font_path)
-    ft.set_char_size(size * 64)
+    if isinstance(size, bool) or not isinstance(size, (int, float)) or not math.isfinite(size) or size <= 0 or size > 16384:
+        raise ValueError(f"size must be in (0, 16384], got {size!r}")
+    if isinstance(pad, bool) or not isinstance(pad, (int, float)) or not math.isfinite(pad) or pad < 0 or pad > 16384:
+        raise ValueError(f"pad must be in [0, 16384], got {pad!r}")
+    if isinstance(line_gap, bool) or not isinstance(line_gap, (int, float)) or not math.isfinite(line_gap) or line_gap <= 0:
+        raise ValueError(f"line_gap must be > 0, got {line_gap!r}")
+    scale_26_6 = int(round(size * 64))
+    if scale_26_6 < 1:
+        raise ValueError(f"size too small to render: {size!r}")
     settings = dict(variations or {})
     if wght is not None:
         settings["wght"] = wght
+    if settings:
+        _validate_variations(settings)
+    blob = hb.Blob.from_file_path(font_path)
+    ft = freetype.Face(font_path)
+    ft.set_char_size(scale_26_6)
     if settings:
         try:
             axes = ft.get_variation_info().axes
@@ -68,9 +92,9 @@ def render_lines(font_path, lines, size=64, wght=None, features=(), lang=None, p
             glyphs.append((info.codepoint, x + pos.x_offset / 64, pos.y_offset / 64))
             x += pos.x_advance / 64
         rendered.append((glyphs, x))
-    width = int(max([w for _, w in rendered] + [10]) + 2 * pad)
-    lh = int(size * line_gap)
-    height = int(lh * len(lines) + 2 * pad)
+    width = max(1, int(max([w for _, w in rendered] + [10]) + 2 * pad))
+    lh = max(1, int(size * line_gap))
+    height = max(1, int(lh * len(lines) + 2 * pad))
     img = Image.new("L", (width, height), bg)
     asc = size * 0.96
     for li, (glyphs, _) in enumerate(rendered):

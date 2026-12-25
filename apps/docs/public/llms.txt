@@ -1,23 +1,30 @@
 # Bloxwap Font
 
-> Free, open-source type system from Bloxwap, Inc. (SIL Open Font License 1.1): Bloxwap Sans, a rounded neo-grotesk with 9 weights, italics and tabular figures by default; Bloxwap Mono, the same design on a 600-unit cell with code ligatures; and Bloxwap Pixel, a pixel display face with weight and roundness (ROND) axes. Companion families add Arabic, Korean (KR) and Simplified Chinese (SC).
+> Free, open-source type system from Bloxwap, Inc. (SIL Open Font License 1.1): Bloxwap Sans, a rounded neo-grotesk with 9 weights, italics and tabular figures by default; Bloxwap Mono, the same design on a 600-unit cell with code ligatures; and Bloxwap Pixel, a pixel display face with weight and roundness (ROND) axes. Companion families add Arabic, Armenian, Georgian, Hebrew, Japanese (JP), Korean (KR) and Simplified Chinese (SC).
 
-Use on the web: `<link rel="stylesheet" href="https://bloxwap.github.io/font/bloxwap-font.css">` then `font-family: "Bloxwap Sans"`, `"Bloxwap Mono"` or `"Bloxwap Pixel"`.
+Install from npm: `npm install @bloxwap/font` (`import '@bloxwap/font/css'`, Next.js `next/font/local` exports `@bloxwap/font/{sans,mono,pixel}`, `@bloxwap/font/manifest`, and Expo / React Native static TTFs under `@bloxwap/font/native/*`).
 
-Download: [Bloxwap-Fonts.zip](https://github.com/bloxwap/font/releases/latest/download/Bloxwap-Fonts.zip) (all families and formats).
+Use on the web (hosted): `<link rel="stylesheet" href="https://bloxwap.github.io/font/bloxwap-font.css">` then `font-family: "Bloxwap Sans"`, `"Bloxwap Mono"` or `"Bloxwap Pixel"`.
+
+Download: [Bloxwap-Fonts.zip](https://github.com/bloxwap/font/releases/download/v0.4.0/Bloxwap-Fonts.zip) (core Sans, Mono and Pixel families in desktop and web formats); companion families ship in per-family zips on the [v0.4.0 release](https://github.com/bloxwap/font/releases/tag/v0.4.0).
 
 ## Docs
 
 - [Overview](https://bloxwap.github.io/font/docs/): the three families, companions and principles
-- [Installation](https://bloxwap.github.io/font/docs/installation/): downloads, desktop install, @font-face self-hosting with static fallbacks, Next.js next/font/local, Tailwind CSS v4, CSS custom properties
-- [Usage](https://bloxwap.github.io/font/docs/usage/): weights, italics, variable axes, OpenType features and localized forms in CSS
-- [One family for every script](https://bloxwap.github.io/font/docs/multi-script/): the combined stylesheet that merges Arabic, Hangul and hanzi into one family name with unicode-range
+- [Installation](https://bloxwap.github.io/font/docs/installation/): downloads, desktop install, npm package, @font-face self-hosting with static fallbacks, Next.js next/font/local, Expo / React Native, Tailwind CSS v4, CSS custom properties
+- [Cross-platform typography](https://bloxwap.github.io/font/docs/cross-platform/): pinning assets, selective CSS subpaths, face manifest, Next.js App Router and Expo / React Native static TTF registration
+- [Usage](https://bloxwap.github.io/font/docs/usage/): weights, italics, variable axes, OpenType features, localized forms, tracking by size and accessibility
+- [One family for every script](https://bloxwap.github.io/font/docs/multi-script/): the combined stylesheet that merges Arabic, Armenian, Georgian, Hebrew, Japanese, Korean and Simplified Chinese into one family name with unicode-range
 - [Bloxwap Sans](https://bloxwap.github.io/font/docs/families/sans/)
 - [Bloxwap Mono](https://bloxwap.github.io/font/docs/families/mono/): code ligatures, box drawing
 - [Bloxwap Pixel](https://bloxwap.github.io/font/docs/families/pixel/): wght and ROND axes
 - [Sans Arabic](https://bloxwap.github.io/font/docs/families/sans-arabic/): Bloxwap Sans Arabic and Mono Arabic
+- [Sans Hebrew](https://bloxwap.github.io/font/docs/families/sans-hebrew/): Bloxwap Sans Hebrew and Mono Hebrew (with Niqqud)
+- [Sans Armenian](https://bloxwap.github.io/font/docs/families/sans-armenian/): Bloxwap Sans Armenian and Mono Armenian (with italics)
+- [Sans Georgian](https://bloxwap.github.io/font/docs/families/sans-georgian/): Bloxwap Sans Georgian and Mono Georgian (Mkhedruli and Mtavruli, with italics)
 - [Sans KR](https://bloxwap.github.io/font/docs/families/sans-kr/): Bloxwap Sans KR and Mono KR (Hangul)
 - [Sans SC](https://bloxwap.github.io/font/docs/families/sans-sc/): Bloxwap Sans SC and Mono SC (Simplified Chinese)
+- [Sans JP](https://bloxwap.github.io/font/docs/families/sans-jp/): Bloxwap Sans JP and Mono JP (kana and Jōyō kanji)
 - [OpenType features](https://bloxwap.github.io/font/docs/opentype-features/): every feature in each font
 - [Variable fonts and axes](https://bloxwap.github.io/font/docs/variable-fonts/)
 - [Language support](https://bloxwap.github.io/font/docs/language-support/): Hyperglot language lists and script coverage
@@ -30,7 +37,8 @@ Download: [Bloxwap-Fonts.zip](https://github.com/bloxwap/font/releases/latest/do
 ## Data
 
 - [Family index](https://bloxwap.github.io/font/data/index.json): every family, whether it is built, counts and coverage
-- Per family: `https://bloxwap.github.io/font/data/<id>.json` (axes, instances, features, languages, coverage) and `https://bloxwap.github.io/font/data/<id>.glyphs.json` (glyph list); ids: sans, mono, pixel, sans-arabic, mono-arabic, sans-kr, mono-kr, sans-sc, mono-sc
+- [Language catalog](https://bloxwap.github.io/font/data/languages.json): every supported language across the collection
+- Per family: `https://bloxwap.github.io/font/data/<id>.json` (axes, instances, features, language summary, coverage) and `https://bloxwap.github.io/font/data/<id>.glyphs.json` (compact glyph list); ids: sans, mono, pixel, sans-arabic, mono-arabic, sans-hebrew, mono-hebrew, sans-armenian, mono-armenian, sans-georgian, mono-georgian, sans-kr, mono-kr, sans-sc, mono-sc, sans-jp, mono-jp
 
 ## Indexes
 

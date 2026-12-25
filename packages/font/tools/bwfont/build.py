@@ -2,25 +2,18 @@
 from __future__ import annotations
 
 import importlib
-import math
 import pkgutil
-import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import ufoLib2
-from fontTools.designspaceLib import (AxisDescriptor, AxisLabelDescriptor, DesignSpaceDocument,
-                                      DiscreteAxisDescriptor, InstanceDescriptor, SourceDescriptor,
-                                      VariableFontDescriptor)
 
 from . import composites as comp
 from .families import FAMILIES, Family
-from .geometry import Contour, Plan
+from .geometry import Plan
 from .meta import copyright_notice
 from .skeleton import GLYPHS, G, Params, outline, params_for, skew_point
 from .spacing import autospace, polygons, bbox
-
-VERSION = "1.000"
 
 WEIGHTS = [
     (100, "Thin", 22),
@@ -87,12 +80,10 @@ def _default_anchors(g: G, out: GlyphOut, params: Params, zone: str):
     a = out.anchors
     if ymax <= params.xh + 60:
         ty = params.xh
-    elif ymax <= params.cap + 30:
+    elif ymax <= params.cap + 30 or zone == "uc":
         ty = params.cap
     else:
-        ty = params.asc if zone == "lc" or ymax > params.cap + 30 else params.cap
-        if zone == "uc":
-            ty = params.cap
+        ty = params.asc
     a.setdefault("top", (cx, ty))
     a.setdefault("bottom", (cx, 0 if ymin > -60 else ymin))
     a.setdefault("ogonek", (xmax - params.W * 0.5, 0))
@@ -327,6 +318,8 @@ def _compose(name, cp, recipe, outs, params):
         for cn, kind in recipe:
             c = outs[cn]
             if kind == "seqmark":
+                if prev is None:
+                    return None
                 pb, px = prev
                 if "top" not in pb.anchors or "_top" not in c.anchors:
                     return None
@@ -379,9 +372,13 @@ def _compose(name, cp, recipe, outs, params):
             o.components.append((mname, -tx + 24, params.cap - ty + 6))
             continue
         if attach == "dotright":
+            if "dotright" not in anchors:
+                return None
             ax, ay = anchors["dotright"]
             pc = outs[mname]
             ink = pc.ink
+            if ink is None:
+                return None
             cxm = (ink[0] + ink[2]) / 2
             cym = (ink[1] + ink[3]) / 2
             dx = ax - cxm

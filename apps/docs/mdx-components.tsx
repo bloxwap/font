@@ -5,8 +5,8 @@ import { Step, Steps } from 'fumadocs-ui/components/steps';
 import { Callout as HIGCallout } from '@bloxwap/hig/react/status';
 import type { MDXComponents } from 'mdx/types';
 import {
-  AxesTable, CatalogCount, CharacterSets, CombinedCss, DownloadTable, FamilyCatalog, FamilyFacts, FamilySpecimen,
-  FeatureTable, FontFaceSnippet, GeneratedCode, GlyphBrowserEmbed, InDevelopment, LanguageSupport, OflText,
+  AxesTable, CharacterSets, CombinedCss, DownloadTable, FamilyCatalog, FamilyFacts, FamilySpecimen,
+  FeatureTable, FontFaceSnippet, GlyphBrowserEmbed, InDevelopment, LanguageSupport, OflText,
   ScriptCoverage, Stat, WebFiles,
 } from '@/components/docs/family-docs';
 
@@ -49,8 +49,8 @@ function DocsTable(props: ComponentProps<'table'>) {
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
   return {
     ...defaults, Tab, Tabs, Step, Steps, Callout, table: DocsTable,
-    AxesTable, CatalogCount, CharacterSets, CombinedCss, DownloadTable, FamilyCatalog, FamilyFacts, FamilySpecimen,
-    FeatureTable, FontFaceSnippet, GeneratedCode, GlyphBrowserEmbed, InDevelopment, LanguageSupport, OflText,
+    AxesTable, CharacterSets, CombinedCss, DownloadTable, FamilyCatalog, FamilyFacts, FamilySpecimen,
+    FeatureTable, FontFaceSnippet, GlyphBrowserEmbed, InDevelopment, LanguageSupport, OflText,
     ScriptCoverage, Stat, WebFiles,
     ...components,
   };

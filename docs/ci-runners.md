@@ -34,16 +34,16 @@ Register each Mac mini with the GitHub Actions runner application using all thre
 
 | Tool | Source | Jobs |
 | --- | --- | --- |
-| Bun (`packageManager` in root `package.json`) | `oven-sh/setup-bun@v2.2.0` (`bun-version-file: package.json`, `no-cache: true`) | `Documentation / build`, `Font delivery quality / assets`, `Font delivery quality / docs-build` |
-| Node.js `24` | `actions/setup-node@v7.1.0` (`package-manager-cache: false`) | `Font delivery quality / assets`, `Font delivery quality / docs-build`, `Publish to npm / prepare`, `Publish to npm / publish` |
+| Bun (`packageManager` in root `package.json`) | `oven-sh/setup-bun@v2.2.0` (`bun-version-file: package.json`, `no-cache: true`) | `Documentation / build`, `Font delivery quality / assets`, `Font delivery quality / docs-build`, `Font delivery quality / docs-webkit` |
+| Node.js `24` | `actions/setup-node@v7.1.0` (`package-manager-cache: false`) | `Font delivery quality / assets`, `Font delivery quality / docs-build`, `Font delivery quality / docs-webkit`, `Publish to npm / prepare`, `Publish to npm / publish` |
 | Python 3.12 + hash-pinned venv | `python3 -m venv` + `pip install --require-hashes --no-deps` using `packages/npm/requirements-ci.txt` or `packages/font/requirements-lock.txt` | `Font delivery quality / assets`, `Font delivery quality / font-toolchain`, `Publish to npm / prepare` |
-| Playwright Chromium & WebKit | `bunx playwright install --with-deps chromium webkit` | `Font delivery quality / docs-build` (`--project=chromium --project=webkit --workers=1`) |
+| Playwright Chromium & WebKit | `bunx playwright install --with-deps --only-shell chromium` (`docs-build`) and `bunx playwright install --with-deps webkit` (`docs-webkit`) | `Font delivery quality / docs-build` (`--project=chromium --workers=4`), `Font delivery quality / docs-webkit` (`--project=webkit --workers=2`) |
 
 ## Permissions
 
 Every workflow sets top-level `permissions: {}` and grants minimal per-job scopes:
 
-- `Font delivery quality`: `changes` (`contents: read`, `pull-requests: read`), `assets`/`docs-build`/`font-toolchain` (`contents: read`), `docs` (`{}`)
+- `Font delivery quality`: `changes` (`contents: read`, `pull-requests: read`), `assets`/`docs-build`/`docs-webkit`/`font-toolchain` (`contents: read`), `docs` (`{}`)
 - `Documentation`: `security` (`contents: read`), `build` (`contents: read`), `deploy` (`pages: write`, `id-token: write`)
 - `Publish to npm`: `security` (`contents: read`), `prepare` (`contents: read`), `publish` (`contents: read`, `id-token: write`)
 
@@ -56,7 +56,7 @@ Redundant standalone workflows (`static-sources.yml` and `hig-drift.yml`), `.git
 | Documentation (`docs.yml`) | `security` | `[self-hosted, macOS, ARM64]` | Org release scan (`push: [main]` / `workflow_dispatch`); runs in parallel with `build` |
 | Documentation (`docs.yml`) | `build` | `ubuntu-24.04` | Pinned Bun (`no-cache: true`), no mutable `actions/cache`, `bun run docs:build`, Pages artifact upload |
 | Documentation (`docs.yml`) | `deploy` | `ubuntu-24.04` | GitHub Pages deploy (`github-pages`, `main` only) |
-| Font delivery quality (`font-quality.yml`) | `changes`, `assets`, `docs-build`, `font-toolchain`, `docs` | `ubuntu-24.04` | Ephemeral clean-room PR validation with path filtering and required `docs` aggregator |
+| Font delivery quality (`font-quality.yml`) | `changes`, `assets`, `docs-build`, `docs-webkit`, `font-toolchain`, `docs` | `ubuntu-24.04` | Ephemeral clean-room PR validation with path filtering and required `docs` aggregator |
 | Publish to npm (`publish_npm.yml`) | `security` | `[self-hosted, macOS, ARM64]` | Org release scan; runs in parallel with `prepare` |
 | Publish to npm (`publish_npm.yml`) | `prepare` | `ubuntu-24.04` | Strict `HEAD == v<version>` on `origin/main` check, hash-pinned Python build, test, and SHA-256-attested `package.tgz` pack |
 | Publish to npm (`publish_npm.yml`) | `publish` | `ubuntu-24.04` | `npm-release` OIDC publish with inline auth check and SHA-256 tarball verification |

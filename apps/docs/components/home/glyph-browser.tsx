@@ -230,7 +230,8 @@ export function GlyphBrowser({ families, initial = 'sans', eyebrow = '05 — Gly
     const grid = gridRef.current!;
     const first = grid.querySelector<HTMLElement>('.g-cell');
     const cols = Math.max(1, Math.round(grid.clientWidth / (first?.offsetWidth || 64)));
-    const step = ({ ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -1e9, End: 1e9 } as Record<string, number>)[event.key];
+    const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -1e9, End: 1e9 };
+    const step = Object.hasOwn(steps, event.key) ? steps[event.key] : undefined;
     if (step !== undefined) { event.preventDefault(); select(Math.min(list.length - 1, Math.max(0, selIndex + step))); }
     else if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); void copy(selected); }
   }, [list.length, selIndex, select, copy, selected]);

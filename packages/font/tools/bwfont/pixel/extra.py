@@ -3,7 +3,7 @@ modifier / superscript letters, more Latin / Greek / Cyrillic letters."""
 from __future__ import annotations
 
 from . import art
-from .art import PixelDef, add, parse, pix_of, char_name, name_for, mirror, flip, rot180, CELL
+from .art import PixelDef, add, parse, pix_of, char_name, name_for, mirror, rot180
 
 GEOMETRIC = """
 :   ▣     ▤     ▥     ▦     ▧     ▨     ▩     ▰     ▱     ▵     ▹     ▿     ◃     ◈     ◍     ◐     ◑     ◒     ◓     ◔     ◕     ◖     ◗

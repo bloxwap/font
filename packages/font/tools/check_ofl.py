@@ -12,7 +12,7 @@ from pathlib import Path
 
 from fontTools.ttLib import TTFont
 
-from bwfont.meta import LICENSE, RFN, copyright_notice
+from bwfont.meta import LICENSE, copyright_notice
 
 REPO = LICENSE.parent
 PUBLIC = REPO / "apps" / "docs" / "public"

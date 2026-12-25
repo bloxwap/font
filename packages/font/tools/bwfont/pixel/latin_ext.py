@@ -1,8 +1,7 @@
 """Latin-1 / Extended-A / Extended-B / IPA letters that are not composites."""
 from __future__ import annotations
 
-from . import art
-from .art import parse, derive_cp, alias, mirror, rot180, flip, pix_of, char_name, name_for
+from .art import parse, derive_cp, alias, mirror, rot180, pix_of, char_name
 
 EXT_UC = """
 :   Æ     Ð     Ø     Þ     Œ     Ł     Ħ     Ŋ     Ə     Ɛ     Ɔ     Ʒ     Ɓ     Ɗ     Ƙ     Ƴ

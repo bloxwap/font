@@ -54,7 +54,6 @@ DECOMP: dict[str, str] = {}
 # (ids_jp*.txt -> LAYERS["jp"]).  Components may also have regional forms
 # named "<name>@jp" (and "<name>@jp.L" etc.), preferred when drawing that region.
 LAYERS: dict[str, dict[str, str]] = {"jp": {}}
-_LAYER = [None]      # active layer while laying out / drawing
 
 
 def comp(name, *paths, solo=None, inner=None, share=None):
@@ -88,11 +87,14 @@ def ids(text: str, layer: str | None = None):
 # --------------------------------------------------------------------------
 
 _TOK = re.compile(r"[MLQCmlqc]|-?\d+(?:\.\d+)?")
+_VALID_PATH = re.compile(r"^(?:[\s,]*(?:[MLQCmlqc]|-?\d+(?:\.\d+)?(?![0-9_.eE])))*[\s,]*$")
 
 
 def parse_path(d: str):
     """SVG subset → list of segments ('line', p0, p1) / ('cubic', p0, c1, c2, p1),
     converted to y-up unit coordinates (y' = 1000 - y)."""
+    if not isinstance(d, str) or not _VALID_PATH.match(d):
+        raise ValueError(f"unsupported token in path: {d!r}")
     toks = _TOK.findall(d)
     i = 0
     cur = None
@@ -100,7 +102,15 @@ def parse_path(d: str):
     cmd = None
     def num():
         nonlocal i
-        v = float(toks[i]); i += 1
+        if i >= len(toks):
+            raise ValueError(f"unexpected end of path: {d!r}")
+        try:
+            v = float(toks[i])
+        except ValueError as err:
+            raise ValueError(f"expected number in path: {d!r}") from err
+        if not math.isfinite(v):
+            raise ValueError(f"non-finite number in path: {d!r}")
+        i += 1
         return v
     def pt():
         x = num(); y = num()
@@ -114,13 +124,19 @@ def parse_path(d: str):
         if cmd == "M":
             cur = pt(); cmd = "L"
         elif cmd == "L":
+            if cur is None:
+                raise ValueError(f"path command 'L' before initial M: {d!r}")
             p = pt(); segs.append(("line", cur, p)); cur = p
         elif cmd == "Q":
+            if cur is None:
+                raise ValueError(f"path command 'Q' before initial M: {d!r}")
             c = pt(); p = pt()
             c1 = (cur[0] + (c[0] - cur[0]) * 2 / 3, cur[1] + (c[1] - cur[1]) * 2 / 3)
             c2 = (p[0] + (c[0] - p[0]) * 2 / 3, p[1] + (c[1] - p[1]) * 2 / 3)
             segs.append(("cubic", cur, c1, c2, p)); cur = p
         elif cmd == "C":
+            if cur is None:
+                raise ValueError(f"path command 'C' before initial M: {d!r}")
             c1 = pt(); c2 = pt(); p = pt()
             segs.append(("cubic", cur, c1, c2, p)); cur = p
         else:
@@ -153,6 +169,8 @@ def _n(x, y):
 
 def split_corners(segs, deg=25.0):
     """Split a stroke into tangent-continuous runs (corners → separate runs)."""
+    if not segs:
+        return []
     runs = [[segs[0]]]
     c = math.cos(math.radians(deg))
     for a, b in zip(segs, segs[1:]):
@@ -174,21 +192,34 @@ def prepared(c: Comp):
 # IDS resolution and layout
 # --------------------------------------------------------------------------
 
+MAX_IDS_DEPTH = 64
+
+
 def parse_ids(s: str):
     """IDS string → tree: str (component/char/{token}) or (op, [children])."""
+    if not isinstance(s, str) or not s:
+        raise ValueError(f"empty IDS: {s!r}")
     pos = 0
-    def node():
+    def node(depth):
         nonlocal pos
+        if depth > MAX_IDS_DEPTH:
+            raise ValueError(f"IDS nesting exceeds maximum depth ({MAX_IDS_DEPTH})")
+        if pos >= len(s):
+            raise ValueError(f"truncated IDS: {s!r}")
         ch = s[pos]; pos += 1
         if ch in IDC:
-            return (ch, [node() for _ in range(ARITY[ch])])
+            return (ch, [node(depth + 1) for _ in range(ARITY[ch])])
         if ch == "{":
-            end = s.index("}", pos)
+            end = s.find("}", pos)
+            if end == -1 or end == pos:
+                raise ValueError(f"malformed token in IDS: {s!r}")
             tok = "{" + s[pos:end] + "}"
             pos = end + 1
             return tok
         return ch
-    t = node()
+    t = node(0)
+    if pos != len(s):
+        raise ValueError(f"trailing characters in IDS: {s!r}")
     return t
 
 
@@ -356,8 +387,11 @@ def _share(t, pos, axis):
     if isinstance(t, str):
         c = COMPONENTS.get(_variant(t, pos))
         if c is not None and pos in c.share:
+            s = c.share[pos]
+            if not math.isfinite(s) or not (0.0 < s < 1.0):
+                raise ValueError(f"invalid share {s!r} for {c.name}.{pos}")
             # explicit share is relative to a partner of demand ~4
-            return c.share[pos] / (1 - c.share[pos]) * 4.0
+            return s / (1 - s) * 4.0
         return demand(t, axis)
     return demand(t, axis)
 
@@ -407,6 +441,8 @@ def density_scale(placements, W, H):
                         vs.append((min(ay, by), max(ay, by), (ax + bx) / 2))
     best = 1.0
     for lines, thick in ((hs, H), (vs, W)):
+        if not math.isfinite(thick) or thick <= 0:
+            continue
         lines.sort(key=lambda l: l[2])
         for i in range(len(lines)):
             a = lines[i]

@@ -71,7 +71,10 @@ def _check_slice(args):
 def main():
     mods = sys.argv[1:]
     slices = [(fam, slant, mods) for fam in ("sans", "mono") for slant in (0.0, 9.0)]
-    jobs = max(1, min(len(slices), int(os.environ.get("JOBS", str(os.cpu_count() or 1)))))
+    try:
+        jobs = max(1, min(len(slices), int(os.environ.get("JOBS", str(os.cpu_count() or 1)))))
+    except ValueError:
+        jobs = min(len(slices), os.cpu_count() or 1)
     bad = {}
     with ProcessPoolExecutor(max_workers=jobs) as ex:
         for part in ex.map(_check_slice, slices):
@@ -80,6 +83,8 @@ def main():
     for n in sorted(bad):
         print(n, "|", "; ".join(sorted(bad[n])[:4]))
     print(f"{len(bad)} glyphs with folds/flips")
+    if bad:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,6 @@ usage: generate.py [sans|mono|pixel ...]
 """
 from __future__ import annotations
 
-import json
 import sys
 import time
 from pathlib import Path

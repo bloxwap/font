@@ -26,11 +26,15 @@ def italic_dx(row: int) -> int:
 
 
 def _r(v):
+    if not math.isfinite(v):
+        raise ValueError(f"non-finite pixel coordinate: {v!r}")
     return round(v)
 
 
 def rrect(x0, y0, x1, y1, r):
     """Rounded rectangle, counter-clockwise (PostScript outer direction)."""
+    if not all(math.isfinite(v) for v in (x0, y0, x1, y1, r)):
+        raise ValueError(f"non-finite rrect arguments: {(x0, y0, x1, y1, r)!r}")
     r = max(0.0, min(r, (x1 - x0) / 2, (y1 - y0) / 2))
     k = r * (1 - K)       # distance of handles from the corner
     p = _r
@@ -55,6 +59,8 @@ def pixel(cx, cy, size, rond):
 
 def poly(points):
     """Closed polygon (counter-clockwise expected)."""
+    if not points:
+        raise ValueError("empty polygon")
     c = Contour((_r(points[0][0]), _r(points[0][1])))
     for x, y in points[1:]:
         c.ops.append(("line", (_r(x), _r(y))))

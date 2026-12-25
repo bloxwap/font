@@ -10,7 +10,7 @@ import { FamilyPicker } from '@/components/ui/controls';
 import { toast } from '@/components/ui/toast';
 import { fontStack } from '@/lib/families';
 import { fmtNum } from '@/lib/format';
-import { loadFamily, loadLanguages, sendToTester, useAsync } from '@/lib/client-data';
+import { languagesForFamily, loadLanguages, sendToTester, useAsync } from '@/lib/client-data';
 import type { LanguageFamily, Language } from '@/lib/types';
 
 /** Cards on the home page: two rows on desktop. The full lists live on /docs/language-support. */
@@ -30,7 +30,12 @@ export function LanguageList({ families }: { families: LanguageFamily[] }) {
   const meta = families.find((f) => f.id === familyId);
   const listRef = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
-  const langs = useAsync(() => (all ? loadLanguages() : loadFamily(familyId).then((d) => d?.languages ?? null)), familyId, near);
+  const allLanguages = useAsync(() => loadLanguages(), 'all', near);
+  const langs = useMemo(() => {
+    if (allLanguages === undefined) return undefined;
+    if (!allLanguages) return null;
+    return all ? allLanguages : languagesForFamily(allLanguages, familyId);
+  }, [allLanguages, all, familyId]);
   useEffect(() => {
     const io = new IntersectionObserver(([entry]) => {
       if (!entry?.isIntersecting) return;

@@ -1,6 +1,6 @@
 'use client';
 
-import { plainPaste } from '../home/pixel-specimen';
+import { plainPaste } from '@/lib/plain-paste';
 import { useState } from 'react';
 import { Range, Switch } from '@/components/ui/controls';
 import { familyLanguage, fontStack, instanceName } from '@/lib/families';

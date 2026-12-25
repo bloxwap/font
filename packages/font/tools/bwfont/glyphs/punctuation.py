@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import math
 
-from ..skeleton import glyph, G, mirror_x, mirror_y
+from ..skeleton import glyph, G, mirror_x
 
 DIAG = 0.92          # diagonal width factor
-JOIN = 0.52          # bowl-from-stem join width
 TOP, BOT = 760, -170  # enclosure span (parens, brackets, slashes, bars)
 CASE_DY = 88         # x-height centre -> cap-height centre (dashes, guillemets, bullets)
 ENC_DY = 64          # raise of .case enclosures
@@ -16,10 +15,6 @@ NUDGE = 0.8          # keeps coincident round caps at corners from confusing ove
 
 def rot180(cx, cy):
     return lambda p: (2 * cx - p[0], 2 * cy - p[1])
-
-
-def shift(dx, dy=0.0):
-    return lambda p: (p[0] + dx, p[1] + dy)
 
 
 def _d(g: G):

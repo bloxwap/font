@@ -25,11 +25,9 @@ marks them "in development".
 from __future__ import annotations
 
 import argparse
-import datetime as _dt
 import hashlib
 import json
 import os
-import shutil
 import sys
 import tempfile
 import unicodedata
@@ -38,13 +36,6 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from fontTools import unicodedata as ftu
-
-def _generated_stamp() -> str:
-    """Wall-clock free. SOURCE_DATE_EPOCH (set by build_all.sh) wins over now()."""
-    raw = os.environ.get("SOURCE_DATE_EPOCH")
-    if raw:
-        return _dt.datetime.fromtimestamp(int(raw), _dt.timezone.utc).isoformat(timespec="seconds")
-    return _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
 from fontTools.ttLib import TTFont
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,6 +45,7 @@ CACHE = ROOT / ".hyperglot-cache"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bwfont.families import FAMILIES as _FAMILY_DEFS  # noqa: E402
+from toolchain import generated_stamp  # noqa: E402
 
 try:  # design-side names for stylistic sets, used when the font carries no UI name
     from bwfont.features import SS_NAMES  # noqa: E402
@@ -250,11 +242,12 @@ def _lookup_subtables(lookup):
 
 def _nested_lookups(table, idx: int, seen: set[int]) -> list[int]:
     """Lookup idx plus any lookups referenced by contextual subtables (type 5/6)."""
-    if idx in seen:
+    lookups = table.LookupList.Lookup
+    if idx in seen or idx < 0 or idx >= len(lookups):
         return []
     seen.add(idx)
     out = [idx]
-    lookup = table.LookupList.Lookup[idx]
+    lookup = lookups[idx]
     for ltype, st in _lookup_subtables(lookup):
         if ltype not in (5, 6):
             continue
@@ -312,6 +305,8 @@ def gsub_map(font: TTFont, cmap: dict[int, str]) -> tuple[dict[str, tuple[str, s
     for _pass in range(3):  # a few passes so chains (a -> a.ss01 -> a.ss01.sc) resolve
         for tag, idxs in feats:
             for li in idxs:
+                if li < 0 or li >= len(table.LookupList.Lookup):
+                    continue
                 lookup = table.LookupList.Lookup[li]
                 for ltype, st in _lookup_subtables(lookup):
                     pairs: list[tuple[list[str], str]] = []
@@ -359,7 +354,7 @@ def gsub_map(font: TTFont, cmap: dict[int, str]) -> tuple[dict[str, tuple[str, s
     for glyph, (text, feature) in reach.items():
         buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties(); buf.language = 'en'
         hb.shape(shaper, buf, {feature: 1})
-        if glyph in [names[i.codepoint] for i in buf.glyph_infos]:
+        if glyph in [names[i.codepoint] for i in buf.glyph_infos if 0 <= i.codepoint < len(names)]:
             verified[glyph] = (text, feature)
     return verified, affected
 
@@ -419,7 +414,13 @@ def features_of(font: TTFont, affected: dict[str, set[str]]) -> tuple[list[dict]
     return out, sorted(locl.values(), key=lambda d: (d["script"], d["lang"]))
 
 
+def _valid_scalar(cp: int) -> bool:
+    return isinstance(cp, int) and not isinstance(cp, bool) and 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF)
+
+
 def category_of(cp: int) -> str:
+    if not _valid_scalar(cp):
+        raise ValueError(f"code point out of range: {cp!r}")
     if 0xAC00 <= cp <= 0xD7A3:
         return "Hangul syllables"
     if 0x1100 <= cp <= 0x11FF or 0x3130 <= cp <= 0x318F or 0xA960 <= cp <= 0xA97F or 0xD7B0 <= cp <= 0xD7FF:
@@ -510,6 +511,197 @@ def unicode_description(text: str) -> str:
                      for ch in text)
 
 
+_HANGUL_L = ("g", "gg", "n", "d", "dd", "r", "m", "b", "bb", "s", "ss", "", "j", "jj", "c", "k", "t", "p", "h")
+_HANGUL_V = ("a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "weo", "we", "wi", "yu", "eu", "yi", "i")
+_HANGUL_T = ("", "g", "gg", "gs", "n", "nj", "nh", "d", "l", "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m", "b", "bs", "s", "ss", "ng", "j", "c", "k", "t", "p", "h")
+
+
+def algorithmic_description(cp: int) -> str | None:
+    """Return the exact Unicode Standard §3.12 / CJK name produced by unicode_description(chr(cp)), or None."""
+    if 0xAC00 <= cp <= 0xD7A3:
+        s = cp - 0xAC00
+        return f"Hangul syllable {_HANGUL_L[s // 588]}{_HANGUL_V[(s % 588) // 28]}{_HANGUL_T[s % 28]}"
+    if (0x3400 <= cp <= 0x4DBF or 0x4E00 <= cp <= 0x9FFF
+            or 0x20000 <= cp <= 0x2A6DF or 0x2A700 <= cp <= 0x2B739
+            or 0x2B740 <= cp <= 0x2B81D or 0x2B820 <= cp <= 0x2CEA1
+            or 0x2CEB0 <= cp <= 0x2EBE0 or 0x30000 <= cp <= 0x3134A):
+        return f"Cjk unified ideograph-{cp:04x}"
+    return None
+
+
+def encode_glyphs_payload(fid: str, glyphs: list[dict], asset_version: str) -> dict:
+    """Losslessly pack glyphs into indexed tuples, omitting algorithmic uniXXXX names and CJK/Hangul descriptions."""
+    categories: list[str] = []
+    cat_idx: dict[str, int] = {}
+    scripts: list[str] = []
+    scr_idx: dict[str, int] = {}
+    rows: list[list] = []
+    for g in glyphs:
+        c = g["c"]
+        ci = cat_idx.get(c)
+        if ci is None:
+            ci = len(categories)
+            cat_idx[c] = ci
+            categories.append(c)
+        s = g["s"]
+        si = scr_idx.get(s)
+        if si is None:
+            si = len(scripts)
+            scr_idx[s] = si
+            scripts.append(s)
+        u = g.get("u")
+        n = g["n"]
+        packed_n = "" if (u is not None and n == f"uni{u:04X}") else n
+        d = g.get("d")
+        if u is not None and d is not None and d == algorithmic_description(u):
+            d = None
+        extra: dict = {}
+        if d is not None:
+            extra["d"] = d
+        for key in ("alt", "v", "t", "f"):
+            if key in g:
+                extra[key] = g[key]
+        row: list = [packed_n, u, ci, si, g["a"]]
+        if extra:
+            if len(extra) == 1 and "d" in extra:
+                row.append(extra["d"])
+            else:
+                row.append(extra)
+        rows.append(row)
+    return {
+        "id": fid,
+        "assetVersion": asset_version,
+        "categories": categories,
+        "scripts": scripts,
+        "rows": rows,
+    }
+
+
+def decode_glyphs_payload(payload: dict) -> list[dict]:
+    """Decode either compact rows or legacy glyphs payload into Glyph dicts."""
+    if not isinstance(payload, dict):
+        raise ValueError("glyph payload must be a dict")
+    if "rows" in payload and "glyphs" in payload:
+        raise ValueError("ambiguous glyph payload: cannot contain both rows and glyphs")
+    if "glyphs" in payload:
+        glyphs = payload["glyphs"]
+        if not isinstance(glyphs, list):
+            raise ValueError("glyphs must be a list")
+        return glyphs
+    categories = payload.get("categories")
+    scripts = payload.get("scripts")
+    rows = payload.get("rows")
+    if not (isinstance(categories, list) and isinstance(scripts, list) and isinstance(rows, list)):
+        raise ValueError("compact glyph payload missing categories, scripts, or rows")
+    out: list[dict] = []
+    for row in rows:
+        if not isinstance(row, list) or len(row) not in (5, 6):
+            raise ValueError(f"malformed glyph row: {row!r}")
+        packed_n, u, ci, si, adv = row[:5]
+        if not isinstance(packed_n, str):
+            raise ValueError(f"glyph name must be str: {packed_n!r}")
+        if u is not None and not _valid_scalar(u):
+            raise ValueError(f"glyph code point out of range: {u!r}")
+        if not isinstance(ci, int) or isinstance(ci, bool) or not (0 <= ci < len(categories)):
+            raise ValueError(f"category index out of bounds: {ci!r}")
+        if not isinstance(si, int) or isinstance(si, bool) or not (0 <= si < len(scripts)):
+            raise ValueError(f"script index out of bounds: {si!r}")
+        n = f"uni{u:04X}" if (packed_n == "" and u is not None) else packed_n
+        entry: dict = {"n": n, "u": u, "c": categories[ci], "s": scripts[si], "a": adv}
+        if len(row) == 6:
+            extra = row[5]
+            if isinstance(extra, str):
+                entry["d"] = extra
+            elif isinstance(extra, dict):
+                entry.update(extra)
+            else:
+                raise ValueError(f"malformed glyph extra: {extra!r}")
+        if u is not None and "d" not in entry:
+            ad = algorithmic_description(u)
+            if ad is not None:
+                entry["d"] = ad
+        out.append(entry)
+    return out
+
+
+def language_summary(langs: dict) -> dict:
+    """Keep only per-script counts on per-family <id>.json; full rows live once in languages.json."""
+    out: dict = {
+        "count": langs.get("count", 0),
+        "scripts": [{"script": s["script"], "count": s["count"]} for s in langs.get("scripts", [])],
+    }
+    for key in ("skipped", "error"):
+        if key in langs:
+            out[key] = langs[key]
+    return out
+
+
+def encode_languages_payload(languages: dict, asset_version: str) -> dict:
+    """Deduplicate repeated family-ID strings in languages.json via a top-level families index table."""
+    families: list[str] = []
+    fam_idx: dict[str, int] = {}
+
+    def idx_of(fid: str) -> int:
+        idx = fam_idx.get(fid)
+        if idx is None:
+            idx = len(families)
+            fam_idx[fid] = idx
+            families.append(fid)
+        return idx
+
+    scripts_out = []
+    for sc in languages.get("scripts", []):
+        rows = []
+        for row in sc.get("languages", []):
+            encoded = dict(row)
+            if "family" in encoded:
+                encoded["family"] = idx_of(encoded["family"])
+            if "families" in encoded:
+                encoded["families"] = [idx_of(f) for f in encoded["families"]]
+            rows.append(encoded)
+        scripts_out.append({"script": sc["script"], "count": sc["count"], "languages": rows})
+    return {
+        "count": languages.get("count", 0),
+        "families": families,
+        "scripts": scripts_out,
+        "assetVersion": asset_version,
+    }
+
+
+def _existing_languages_by_family(path: Path) -> dict[str, list[dict]]:
+    """Read previously published languages.json into per-family script groups (for --only runs)."""
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    fam_table = raw.get("families")
+    by_family: dict[str, dict[str, list[dict]]] = {}
+    for sc in raw.get("scripts", []):
+        if not isinstance(sc, dict) or not isinstance(sc.get("script"), str):
+            continue
+        script_name = sc["script"]
+        for row in sc.get("languages", []):
+            if not isinstance(row, dict):
+                continue
+            raw_fams = row.get("families", [])
+            if isinstance(fam_table, list):
+                fids = [fam_table[i] for i in raw_fams
+                        if isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(fam_table)]
+            else:
+                fids = [f for f in raw_fams if isinstance(f, str)]
+            clean = {k: v for k, v in row.items() if k not in ("family", "families")}
+            for fid in fids:
+                by_family.setdefault(fid, {}).setdefault(script_name, []).append(clean)
+    out: dict[str, list[dict]] = {}
+    for fid, sc_map in by_family.items():
+        out[fid] = [{"script": sc_name, "count": len(rows), "languages": rows} for sc_name, rows in sc_map.items()]
+    return out
+
+
 # --------------------------------------------------------------------------- languages
 
 def prepare_language_cache() -> None:
@@ -564,10 +756,14 @@ def languages_of(path: Path) -> dict:
         except (OSError, PackageNotFoundError):
             woff2_cache = None
         from fontTools.ttLib import woff2 as _woff2
-        with tempfile.TemporaryDirectory() as temporary:
-            sfnt = Path(temporary) / 'font.ttf'
-            _woff2.decompress(str(path), str(sfnt))
-            result = languages_of(sfnt)
+        try:
+            with tempfile.TemporaryDirectory() as temporary:
+                sfnt = Path(temporary) / 'font.ttf'
+                _woff2.decompress(str(path), str(sfnt))
+                result = languages_of(sfnt)
+        except Exception as e:
+            warn(f"woff2 decompress failed on {rel(path)}: {e}")
+            return {"count": 0, "scripts": [], "error": str(e)}
         if woff2_cache is not None and "error" not in result:
             _write_lang_cache(woff2_cache, result)
         return result
@@ -651,7 +847,7 @@ def _check_languages(path: Path, checker) -> dict:
                     alphabet = " ".join(letters)[:160]
             except Exception:
                 pass
-            row = {"iso": iso, "name": name, "autonym": autonym if autonym != name else autonym,
+            row = {"iso": iso, "name": name, "autonym": autonym,
                    "speakers": speakers, "alphabet": alphabet}
             if iso in SAMPLES:
                 row["sample"] = SAMPLES[iso]
@@ -667,6 +863,12 @@ def _check_languages(path: Path, checker) -> dict:
 @lru_cache(maxsize=None)
 def _assigned(start: int, end: int) -> int:
     """Number of assigned code points in [start, end] (Unicode data from unicodedata2 if present)."""
+    if (not isinstance(start, int) or isinstance(start, bool)
+            or not isinstance(end, int) or isinstance(end, bool)
+            or not (0 <= start <= 0x10FFFF) or not (0 <= end <= 0x10FFFF)):
+        raise ValueError(f"code point range out of bounds: [{start!r}, {end!r}]")
+    if start > end:
+        return 0
     try:
         import unicodedata2 as ud
     except Exception:  # pragma: no cover
@@ -690,10 +892,13 @@ def coverage_of(cmap: dict[int, str]) -> dict:
     scripts: dict[str, int] = {}
     blocks: dict[int, int] = {}
     for cp in cmap:
+        if not _valid_scalar(cp):
+            raise ValueError(f"code point out of range: {cp!r}")
         s = script_of(cp)
         scripts[s] = scripts.get(s, 0) + 1
         i = bisect.bisect_right(Blocks.RANGES, cp) - 1
-        blocks[i] = blocks.get(i, 0) + 1
+        if i >= 0:
+            blocks[i] = blocks.get(i, 0) + 1
     block_rows = []
     for i, count in sorted(blocks.items()):
         name = Blocks.VALUES[i]
@@ -722,20 +927,25 @@ def files_of(stem: str) -> dict:
     for fid, ps, _, _ in FAMILIES:
         prior = DATA / f"{fid}.json"
         if ps == stem and prior.is_file():
-            previous = json.loads(prior.read_text()).get("files", {})
+            try:
+                loaded = json.loads(prior.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict) and isinstance(loaded.get("files"), dict):
+                    previous = loaded["files"]
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+                previous = {}
             break
     formats = {}
     for fmt in FORMATS:
         d = ROOT / "fonts" / stem / fmt
         if not d.is_dir():
             if fmt in previous.get("formats", {}):
-                formats[fmt] = previous["formats"][fmt]
+                prev = previous["formats"][fmt]
+                formats[fmt] = {"count": prev["count"], "bytes": prev["bytes"]}
             continue
         files = sorted(p for p in d.iterdir() if p.is_file() and not p.name.startswith("."))
         formats[fmt] = {
             "count": len(files),
             "bytes": sum(p.stat().st_size for p in files),
-            "files": [{"name": p.name, "bytes": p.stat().st_size} for p in files],
         }
     web = []
     for sub in ("variable",):
@@ -829,7 +1039,7 @@ def build_family(fid: str, stem: str, display: str, blurb: str, args) -> dict | 
         "source": rel(upright),
         "italicSource": rel(italic) if italic else None,
         "hasItalic": italic is not None,
-        "generated": _generated_stamp(),
+        "generated": generated_stamp(),
         "web": has_web(stem),
         "metrics": metrics_of(font),
         "axes": axes_of(font),
@@ -899,13 +1109,20 @@ def totals_of(ids: list[str], in_memory: dict[str, tuple[dict, list[dict]]] | No
     han = 0
     han_family = None
     japanese = None
+    existing_langs = None
     ids = sorted(ids, key=lambda i: _LANG_ORDER.index(i) if i in _LANG_ORDER else len(_LANG_ORDER))
     for fid in ids:
         if in_memory and fid in in_memory:
             meta, glyphs = in_memory[fid]
+            lang_scripts = meta.get("languages", {}).get("scripts", [])
         else:
             meta = json.loads((DATA / f"{fid}.json").read_text(encoding="utf-8"))
-            glyphs = json.loads((DATA / f"{fid}.glyphs.json").read_text(encoding="utf-8"))["glyphs"]
+            glyphs = decode_glyphs_payload(json.loads((DATA / f"{fid}.glyphs.json").read_text(encoding="utf-8")))
+            lang_scripts = meta.get("languages", {}).get("scripts", [])
+            if lang_scripts and "languages" not in lang_scripts[0]:
+                if existing_langs is None:
+                    existing_langs = _existing_languages_by_family(DATA / "languages.json")
+                lang_scripts = existing_langs.get(fid, [])
         fam_han = 0
         fam_kana = 0
         for g in glyphs:
@@ -924,7 +1141,7 @@ def totals_of(ids: list[str], in_memory: dict[str, tuple[dict, list[dict]]] | No
             japanese = fid
         if not fid.endswith("-jp") and fam_han > han:
             han, han_family = fam_han, fid
-        for sc in meta.get("languages", {}).get("scripts", []):
+        for sc in lang_scripts:
             for row in sc.get("languages", []):
                 isos.add(row["iso"])
                 key = f"{sc['script']}:{row['iso']}"
@@ -977,7 +1194,10 @@ def main(argv=None) -> int:
 
     DATA.mkdir(parents=True, exist_ok=True)
     import re
-    asset_version = re.search(r"FONT_VERSION = '([^']+)'", (PUBLIC.parent / "lib/font-version.ts").read_text())[1]
+    version_match = re.search(r"FONT_VERSION = '([^']+)'", (PUBLIC.parent / "lib/font-version.ts").read_text(encoding="utf-8"))
+    if version_match is None:
+        raise RuntimeError("Could not locate FONT_VERSION in apps/docs/lib/font-version.ts")
+    asset_version = version_match[1]
     built: dict[str, dict] = {}
     in_memory: dict[str, tuple[dict, list[dict]]] = {}
     try:
@@ -991,10 +1211,9 @@ def main(argv=None) -> int:
     families = [f for f in FAMILIES if not args.only or f[0] in args.only]
     with ProcessPoolExecutor(max_workers=min(workers, len(families))) as executor:
         futures = [executor.submit(build_family, *family, args) for family in families]
-        results = [future.result() for future in futures]
-        for (fid, stem, display, blurb), result in zip(families, results):
+        for (fid, stem, display, blurb), future in zip(families, futures):
             try:
-                data = result
+                data = future.result()
             except Exception as e:  # preserve prior output when generation fails
                 raise RuntimeError(f'{display}: metadata generation failed; previous data retained') from e
             out = DATA / f"{fid}.json"
@@ -1006,15 +1225,19 @@ def main(argv=None) -> int:
                 continue
             data["assetVersion"] = asset_version
             glyphs = data.pop("glyphs")
+            full_langs = data["languages"]
+            data["languages"] = language_summary(full_langs)
             out.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-            out_glyphs.write_text(json.dumps({"id": fid, "glyphs": glyphs, "assetVersion": asset_version}, ensure_ascii=False, separators=(",", ":")),
-                                  encoding="utf-8")
+            out_glyphs.write_text(
+                json.dumps(encode_glyphs_payload(fid, glyphs, asset_version), ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
             c = data["counts"]
             top = ", ".join(f"{s['count']} {s['script']}" for s in data["coverage"]["scripts"][:4])
             print(f"site_data: {display}: {c['glyphs']} glyphs ({top}), {c['features']} features, "
                   f"{c['languages']} languages in {c['scripts']} scripts -> {rel(out)}")
             built[fid] = summary(data)
-            in_memory[fid] = (data, glyphs)
+            in_memory[fid] = ({**data, "languages": full_langs}, glyphs)
 
     # Families not regenerated this run (--only) keep their previous summaries.
     old: dict = {}
@@ -1028,7 +1251,7 @@ def main(argv=None) -> int:
             if f.get("id") not in built and f.get("id") not in args.only and (DATA / f"{f.get('id')}.json").exists():
                 built[f["id"]] = f
     index = {
-        "generated": _generated_stamp(),
+        "generated": generated_stamp(),
         "catalog": [
             {"id": fid, "name": f.name, "ps": f.ps, "style": f.style, "italic": f.italic,
              "packs": list(f.packs), "built": fid in built, "web": has_web(f.ps)}
@@ -1037,13 +1260,14 @@ def main(argv=None) -> int:
         "families": [built[fid] for fid in _FAMILY_DEFS if fid in built],
     }
     index["totals"], languages = totals_of([fid for fid in _FAMILY_DEFS if fid in built], in_memory)
-    languages["assetVersion"] = asset_version
     index["assetVersion"] = asset_version
-    (DATA / "languages.json").write_text(json.dumps(languages, ensure_ascii=False, separators=(",", ":")),
-                                         encoding="utf-8")
+    (DATA / "languages.json").write_text(
+        json.dumps(encode_languages_payload(languages, asset_version), ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
     allzip = PUBLIC / "downloads" / "Bloxwap-Fonts.zip"
     index["zip"] = {"path": "downloads/Bloxwap-Fonts.zip", "bytes": allzip.stat().st_size} if allzip.is_file() else old.get("zip")
-    (DATA / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    (DATA / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if not index["families"]:
         warn("no families found; the website will show placeholders")
     if args.dev_fonts:

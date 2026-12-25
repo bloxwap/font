@@ -11,7 +11,7 @@
 ## Features
 
 - **Three core families, 14 companions.** Sans for interfaces and text, Mono for code with ligatures, and Pixel for displays and game-like moments, plus 14 matching companion families (17 families total) with shared proportions and weights.
-- **11 scripts, 656 languages.** Sans and Mono companions cover Arabic, Armenian, Georgian, Hebrew, Japanese, Korean, and Simplified Chinese. Armenian and Georgian include italics; Arabic and Hebrew include mark positioning for joined and pointed text.
+- **11 scripts, 672 languages.** Sans and Mono companions cover Arabic, Armenian, Georgian, Hebrew, Japanese, Korean, and Simplified Chinese. Armenian and Georgian include italics; Arabic and Hebrew include mark positioning for joined and pointed text.
 - **Variable and static fonts.** 24 variable fonts (`wght` 100–900, italics where applicable, and `ROND` 0–100 for Pixel) plus 216 static instances, available as OTF, TTF, WOFF2, and WOFF.
 - **Clean-room design.** All 19,387 characters drawn from scratch, in the spirit of Inter and Geist. No outlines copied, traced, or derived from any other font.
 
@@ -34,7 +34,7 @@
 npm install @bloxwap/font
 ```
 
-The package includes variable web fonts, Next.js loaders, and static native TTFs. Download desktop fonts and static web formats from the [latest release](https://github.com/bloxwap/font/releases/latest).
+The package includes variable web fonts, Next.js loaders, and static native TTFs. Download desktop fonts and static web formats from the [font binary release (`v0.4.0`)](https://github.com/bloxwap/font/releases/tag/v0.4.0).
 
 ## Release status
 
@@ -65,7 +65,7 @@ Or use the hosted stylesheet:
 <link rel="stylesheet" href="https://bloxwap.github.io/font/bloxwap-font.css">
 ```
 
-Sans and Mono use one family name across their companion scripts, with `unicode-range` loading each companion only when needed. Core CSS splits Latin, Greek, Cyrillic, and remaining characters into subsets; Latin-only Sans upright loads 190,360 bytes instead of 320,136 bytes. Shaping across mixed-script subset boundaries is not guaranteed. For production, prefer [self-hosting](https://bloxwap.github.io/font/docs/installation/#self-host-with-font-face) over the hosted stylesheet.
+Sans and Mono use one family name across their companion scripts, with `unicode-range` loading each companion only when needed. Core CSS splits Latin, Greek, Cyrillic, and remaining characters into subsets; Latin-only Sans upright loads 186,332 bytes instead of 320,136 bytes. Shaping across mixed-script subset boundaries is not guaranteed. For production, prefer [self-hosting](https://bloxwap.github.io/font/docs/installation/#self-host-with-font-face) over the hosted stylesheet.
 
 ### Next.js
 
@@ -114,7 +114,9 @@ bun install --frozen-lockfile
 bun run fonts:setup     # Python 3.12 toolchain via uv
 bun run fonts:build     # build every family and the website assets
 bun run docs:check      # type-check the documentation
+bun run build           # assemble the @bloxwap/font package and manifest
 bun run test            # verify the @bloxwap/font package and manifest
+(cd apps/docs && bun run test:unit)  # run documentation unit tests
 bun run dev             # start the local docs site and type tester
 ```
 

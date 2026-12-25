@@ -8,6 +8,7 @@ import html.parser
 import importlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import platform
@@ -208,14 +209,19 @@ def page_weight():
     css_raw = css_gz = css_br = css_count = 0
     font_raw = font_count = 0
     has_br = True
+    out_real = out.resolve()
     for url in parser.urls:
         u=urlsplit(url)
         if u.scheme or u.netloc: continue
         path=unquote(u.path)
         if path.startswith('/font/'): path=path[5:]
-        p=out/path.lstrip('/')
-        if p.is_file():
-            rel = str(p.relative_to(out))
+        rel_str=path.lstrip('/')
+        if not rel_str or '\x00' in rel_str or '\\' in rel_str:
+            missing.append(url)
+            continue
+        p=(out_real/rel_str).resolve()
+        if p.is_relative_to(out_real) and p.is_file():
+            rel = str(p.relative_to(out_real))
             if rel in files: continue
             data = p.read_bytes()
             files[rel] = len(data)
@@ -381,12 +387,14 @@ def summarize(rows):
     groups={}
     # Sum per-file measurements within each run before computing run medians.
     for row in rows:
+        if not isinstance(row, dict) or row.get('status')!='ok' or 'stage' not in row: continue
         for key,unit in [('wall_seconds','seconds'),('cpu_seconds','CPU seconds'),('children_cpu_seconds','child CPU seconds'),('children_peak_rss_kib','KiB'),('self_peak_rss_kib','KiB')]:
-            if key not in row or row.get('status')!='ok': continue
+            val=row.get(key)
+            if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val): continue
             group=(row.get('family','all'),row['stage'],key,unit)
             run=row.get('run',1); values=groups.setdefault(group,{})
-            if 'rss' in key: values[run]=max(values.get(run,0),row[key])
-            else: values[run]=values.get(run,0)+row[key]
+            if 'rss' in key: values[run]=max(values.get(run,0),val)
+            else: values[run]=values.get(run,0)+val
     return [dict(family=f,stage=s,metric=k,unit=u,median=statistics.median(v.values()),min=min(v.values()),max=max(v.values()),runs=len(v)) for (f,s,k,u),v in groups.items()]
 
 

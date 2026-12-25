@@ -11,7 +11,7 @@
 ## Features
 
 - **Three core families, 14 companions.** Bloxwap Sans for interfaces and text, Bloxwap Mono for code with ligatures, and Bloxwap Pixel for displays and game-like moments, plus 14 matching companion families (17 families total) with shared proportions and weights.
-- **11 scripts, 656 languages.** Sans and Mono companions cover Arabic, Armenian, Georgian, Hebrew, Japanese, Korean, and Simplified Chinese. Armenian and Georgian include italics; Arabic and Hebrew include mark positioning for joined and pointed text.
+- **11 scripts, 672 languages.** Sans and Mono companions cover Arabic, Armenian, Georgian, Hebrew, Japanese, Korean, and Simplified Chinese. Armenian and Georgian include italics; Arabic and Hebrew include mark positioning for joined and pointed text.
 - **Variable and static fonts.** 24 variable fonts (`wght` 100–900, italics where applicable, and `ROND` 0–100 for Pixel) plus 216 static instances, shipping variable WOFF2s, Next.js loaders, and static native TTFs in one package.
 - **Clean-room design.** All 19,387 characters drawn from scratch, in the spirit of Inter and Geist. No outlines copied, traced, or derived from any other font.
 
@@ -34,7 +34,7 @@
 npm install @bloxwap/font
 ```
 
-Install only `@bloxwap/font` for web, Next.js, Expo, and React Native. All 17 families and every script companion are included in one package. Desktop formats (OTF and TTF) and static web formats are available from the [latest GitHub release](https://github.com/bloxwap/font/releases/latest).
+Install only `@bloxwap/font` for web, Next.js, Expo, and React Native. All 17 families and every script companion are included in one package. Desktop formats (OTF and TTF) and static web formats are available from the [font binary release (`v0.4.0`)](https://github.com/bloxwap/font/releases/tag/v0.4.0).
 
 ## Release status
 
@@ -56,7 +56,7 @@ code, pre { font-family: "Bloxwap Mono", ui-monospace, monospace; }
 .score { font-family: "Bloxwap Pixel", monospace; font-variation-settings: "ROND" 60; }
 ```
 
-Core CSS uses `latin`, `greek`, `cyrillic`, and `other` variable WOFF2s. Greek and Cyrillic include the documented shared combining marks, numbers, and punctuation; Latin is declared last and supplies independently matched common characters. Latin includes all Latin Extended, IPA, Vietnamese, Latin combining marks, punctuation, and currency. Latin-only Sans upright loads 190,360 bytes instead of 320,136 bytes.
+Core CSS uses `latin`, `greek`, `cyrillic`, and `other` variable WOFF2s. Greek and Cyrillic include the documented shared combining marks, numbers, and punctuation; Latin is declared last and supplies independently matched common characters. Latin includes all Latin Extended, IPA, Vietnamese, Latin combining marks, punctuation, and currency. Latin-only Sans upright loads 186,332 bytes instead of 320,136 bytes.
 
 One family name per style covers every script, with `unicode-range` loading each companion only when text uses that script. Each companion is also available under its own name (for example, `"Bloxwap Sans Arabic"`). The WOFF2 files are at `@bloxwap/font/fonts/<Family>/<Family>-Variable.woff2` (and `-Italic-Variable.woff2`). Subset files use `<Family>-Variable.<subset>.woff2` and `-Italic-Variable.<subset>.woff2`; the complete variable files remain available at the original paths for self-hosting and Next.js.
 
@@ -98,7 +98,7 @@ const japanese = require('@bloxwap/font/native/assets/BloxwapSansJP/BloxwapSansJ
 
 Register only selected TTFs before rendering and use their exact keys as `fontFamily` with no `fontWeight` or `fontStyle` override. A direct entry such as `@bloxwap/font/native/assets/BloxwapSans/BloxwapSans-SemiBold.ttf` bundles only that face; a complete typed Metro asset map such as `@bloxwap/font/native/BloxwapSans` (e.g., `faces['BloxwapSans-SemiBold']`) references every weight and italic in that family. Prefer direct asset entries for strict bundle budgets.
 
-The package installs the complete catalog; selective imports limit the application bundle, not npm's install size, and JavaScript tree shaking does not remove glyphs from font binaries. Native TTFs decode hash-pinned static WOFF2s without changing glyphs or hinting; OS/2 registration weights normalize to named tiers, with `sourceWeight` retained. Static Pixel uses `ROND` 50, and all nine weights plus available italics are included. Physical native rendering still requires host/device validation. See [Cross-platform typography](https://bloxwap.github.io/font/docs/cross-platform/) for Next.js and Expo recipes, locale selection, scaling, licensing, and limitations.
+The package installs the complete catalog; selective imports limit the application bundle, not npm's install size, and JavaScript tree shaking does not remove glyphs from font binaries. Native TTFs decode hash-pinned static WOFF2s while preserving glyph outlines, metrics, `cmap`, and `GSUB`/`GPOS` shaping features, stripping mobile-unused TrueType hinting bytecode/tables and `post` v2.0 glyph names for smaller bundles; each source is verified to match its named `OS/2.usWeightClass` tier, with `sourceWeight` recorded in the manifest. Static Pixel uses `ROND` 50, and all nine weights plus available italics are included. Physical native rendering still requires host/device validation. See [Cross-platform typography](https://bloxwap.github.io/font/docs/cross-platform/) for Next.js and Expo recipes, locale selection, scaling, licensing, and limitations.
 
 ### Tracking
 

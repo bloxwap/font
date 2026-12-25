@@ -18,7 +18,10 @@ def source_date_epoch() -> int | None:
     raw = os.environ.get("SOURCE_DATE_EPOCH")
     if not raw:
         return None
-    return int(raw)
+    try:
+        return int(raw)
+    except ValueError as err:
+        raise ValueError(f"Invalid SOURCE_DATE_EPOCH={raw!r}: expected integer Unix timestamp") from err
 
 
 def ensure_source_date_epoch() -> int:
@@ -48,7 +51,10 @@ def generated_stamp() -> str:
     epoch = source_date_epoch()
     if epoch is None:
         return datetime.now(timezone.utc).isoformat(timespec="seconds")
-    return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds")
+    try:
+        return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds")
+    except (OverflowError, OSError, ValueError) as err:
+        raise ValueError(f"Invalid SOURCE_DATE_EPOCH={epoch!r}: {err}") from err
 
 
 def check_toolchain(requirements: Path = REQUIREMENTS) -> None:

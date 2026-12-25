@@ -97,7 +97,7 @@ def _write_one_subset(args):
     options = subset.Options()
     options.layout_features = ["*"]
     options.hinting = True
-    options.glyph_names = True
+    options.glyph_names = False
     options.notdef_glyph = True
     options.notdef_outline = True
     options.name_languages = ["*"]
@@ -137,7 +137,7 @@ def write_subsets(public: Path = PUBLIC):
     for fid in GROUPS:
         for _style, source in _faces(fid, public):
             with TTFont(source, recalcTimestamp=False, lazy=True) as full:
-                groups = core_subsets(set(full.getBestCmap()))
+                groups = core_subsets(set(full.getBestCmap() or ()))
             dest = source.parent / "subsets"
             dest.mkdir(exist_ok=True)
             shutil.copyfile(ROOT.parent.parent / "LICENSE", dest / "LICENSE")
@@ -186,6 +186,8 @@ def _facts(fid: str, woff2: Path) -> tuple[set[int], tuple[int, int]]:
 
 
 def _block_index(cp: int) -> int:
+    if not isinstance(cp, int) or isinstance(cp, bool) or not (0 <= cp <= 0x10FFFF):
+        raise ValueError(f"code point out of range: {cp!r}")
     return bisect.bisect_right(Blocks.RANGES, cp) - 1
 
 
@@ -195,6 +197,7 @@ def _ranges(mine: set[int], others: set[int]) -> list[tuple[int, int]]:
     font with 3,500 scattered hanzi becomes one CJK range instead of thousands."""
     runs: list[list[int]] = []
     for cp in sorted(mine):
+        _block_index(cp)
         if runs and cp == runs[-1][1] + 1:
             runs[-1][1] = cp
         else:
@@ -215,7 +218,7 @@ def _ranges(mine: set[int], others: set[int]) -> list[tuple[int, int]]:
 
 
 def _urange(ranges: list[tuple[int, int]]) -> str:
-    return ", ".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in ranges)
+    return ",".join(f"U+{a:X}" if a == b else f"U+{a:X}-{b:X}" for a, b in ranges)
 
 
 def _url(path: Path, public: Path, version: str) -> str:
@@ -232,18 +235,16 @@ def font_version(public: Path = PUBLIC) -> str:
 
 
 def _face(family: str, url: str, style: str, wght: tuple[int, int], urange: str | None) -> str:
-    lines = [
-        "@font-face {",
-        f'  font-family: "{family}";',
-        f'  src: url("{url}") format("woff2");',
-        f"  font-weight: {wght[0]} {wght[1]};",
-        f"  font-style: {style};",
-        "  font-display: swap;",
+    parts = [
+        f'font-family:"{family}"',
+        f'src:url("{url}") format("woff2")',
+        f"font-weight:{wght[0]} {wght[1]}",
+        f"font-style:{style}",
+        "font-display:swap",
     ]
     if urange:
-        lines.append(f"  unicode-range: {urange};")
-    lines.append("}")
-    return "\n".join(lines)
+        parts.append(f"unicode-range:{urange}")
+    return "@font-face{" + ";".join(parts) + "}"
 
 
 def write_css(public: Path = PUBLIC, version: str | None = None) -> str:
@@ -290,7 +291,9 @@ def write_css(public: Path = PUBLIC, version: str | None = None) -> str:
             # Later matching faces win for shared characters. Latin therefore
             # supplies common characters unless a script cluster needs its face.
             for name in ["other", "cyrillic", "greek", "latin"]:
-                mine = groups[name]
+                mine = groups.get(name)
+                if not mine:
+                    continue
                 path = subset_path(p, name)
                 if not path.is_file():
                     raise FileNotFoundError(f"{path}: run tools/webfonts.py --subsets first")

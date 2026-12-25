@@ -11,7 +11,6 @@ A decoration may differ for initial/medial forms: use a dict
 """
 from __future__ import annotations
 
-import re
 import unicodedata
 
 

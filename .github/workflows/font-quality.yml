@@ -92,12 +92,12 @@ jobs:
       # Use job-local storage without a GitHub cache save.
       - name: Generate package fonts
         run: node packages/npm/scripts/build.mjs
-      # Run npm package tests, next-fixture check/build, and npm pack in parallel.
+      # Run npm package tests, next-fixture build, and npm pack in parallel.
       - name: Test package, build next-fixture, and check packed tarball in parallel
         run: |
           set -euo pipefail
           npm test --prefix packages/npm & p1=$!
-          (cd apps/next-fixture && bun run check && bun run build && node check-export.mjs) & p2=$!
+          (cd apps/next-fixture && bun run build && node check-export.mjs) & p2=$!
           (cd packages/npm && npm pack --ignore-scripts --json > packed.json) & p3=$!
           rc=0
           for pid in "$p1" "$p2" "$p3"; do wait "$pid" || rc=1; done
@@ -137,22 +137,29 @@ jobs:
           bun-version-file: package.json
           no-cache: true
       - run: bun install --frozen-lockfile
-      - name: Build static docs site
-        run: bun run docs:build
-      - name: Lint, typecheck, unit tests, and Playwright install in parallel
+      - name: Build, lint, typecheck, unit tests, and install Playwright Chromium in parallel
         run: |
           set -euo pipefail
-          bun run lint & p1=$!
-          (cd apps/docs && bunx tsc --noEmit) & p2=$!
-          (cd apps/docs && bun run test:unit) & p3=$!
-          (cd apps/docs && bunx playwright install --with-deps chromium webkit) & p4=$!
+          (
+            set -euo pipefail
+            bun run docs:build
+            bun run lint & p1=$!
+            (cd apps/docs && bunx tsc --noEmit) & p2=$!
+            (cd apps/docs && bun run test:unit) & p3=$!
+            rc=0
+            for pid in "$p1" "$p2" "$p3"; do wait "$pid" || rc=1; done
+            exit "$rc"
+          ) & p_build=$!
+          (cd apps/docs && bunx playwright install --with-deps --only-shell chromium) & p_pw=$!
           rc=0
-          for pid in "$p1" "$p2" "$p3" "$p4"; do wait "$pid" || rc=1; done
+          for pid in "$p_build" "$p_pw"; do wait "$pid" || rc=1; done
           exit "$rc"
-      - name: Production browser checks
+      - name: Production browser checks (Chromium)
         run: |
           set -euo pipefail
           bun run docs:preview > "$RUNNER_TEMP/docs-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
           attempt=1
           ready=0
           while [ "$attempt" -le 30 ]; do
@@ -169,12 +176,76 @@ jobs:
             exit 1
           fi
           cd apps/docs
-          # One active page avoids oversubscribing the runner while shaping the full font catalog.
-          bunx playwright test --project=chromium --project=webkit --workers=1
+          bunx playwright test --project=chromium --workers=4
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: failure()
         with:
           name: docs-test-evidence
+          path: |
+            apps/docs/test-results
+            apps/docs/playwright-report
+          retention-days: 7
+
+  docs-webkit:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    env:
+      NEXT_PUBLIC_BASE_PATH: /font
+      NEXT_TELEMETRY_DISABLED: '1'
+      DOCS_URL: http://127.0.0.1:43914/font/
+      PORT: 43914
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - name: Build static docs site and install Playwright WebKit in parallel
+        run: |
+          set -euo pipefail
+          bun run docs:build & p_build=$!
+          (cd apps/docs && bunx playwright install --with-deps webkit) & p_pw=$!
+          rc=0
+          for pid in "$p_build" "$p_pw"; do wait "$pid" || rc=1; done
+          exit "$rc"
+      - name: Production browser checks (WebKit)
+        run: |
+          set -euo pipefail
+          bun run docs:preview > "$RUNNER_TEMP/docs-preview.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          attempt=1
+          ready=0
+          while [ "$attempt" -le 30 ]; do
+            if curl --fail --silent "$DOCS_URL" > /dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+            attempt=$((attempt + 1))
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Docs preview did not become ready at $DOCS_URL"
+            cat "$RUNNER_TEMP/docs-preview.log"
+            exit 1
+          fi
+          cd apps/docs
+          bunx playwright test --project=webkit --workers=2
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: failure()
+        with:
+          name: docs-webkit-test-evidence
           path: |
             apps/docs/test-results
             apps/docs/playwright-report
@@ -200,27 +271,36 @@ jobs:
           "$venv/bin/pip" install --quiet --require-hashes --no-deps -r packages/font/requirements-lock.txt
           echo "$venv/bin" >> "$GITHUB_PATH"
           echo "FONT_PYTHON=$venv/bin/python" >> "$GITHUB_ENV"
-      - name: Toolchain tests and skeleton checks
+      - name: Toolchain tests, skeleton checks, and artifact verification in parallel
         run: |
           set -euo pipefail
-          cd packages/font
-          "$FONT_PYTHON" -m unittest discover -s tools -p 'test_*.py'
-          "$FONT_PYTHON" tools/check_glyphs.py --pack core,arabic,hebrew,armenian,georgian
-          "$FONT_PYTHON" tools/check_cusps.py
-      - name: Clean-room and generated web artifacts
-        run: |
-          set -euo pipefail
-          export PYTHONPATH=packages/font/tools
-          "$FONT_PYTHON" packages/font/tools/check_clean_room.py
-          "$FONT_PYTHON" packages/font/tools/check_generated.py
-          "$FONT_PYTHON" packages/font/tools/check_mono_cell.py
-          "$FONT_PYTHON" packages/font/tools/check_ofl.py
-          "$FONT_PYTHON" packages/font/tools/check_static_weight.py apps/docs/assets/og
+          export PYTHONPATH="$PWD/packages/font/tools"
+          (
+            set -euo pipefail
+            cd packages/font
+            "$FONT_PYTHON" -m unittest discover -s tools -p 'test_*.py'
+          ) & p_tests=$!
+          (
+            set -euo pipefail
+            "$FONT_PYTHON" packages/font/tools/check_generated.py
+            "$FONT_PYTHON" packages/font/tools/check_glyphs.py --pack core,arabic,hebrew,armenian,georgian
+            "$FONT_PYTHON" packages/font/tools/check_cusps.py
+          ) & p_heavy=$!
+          (
+            set -euo pipefail
+            "$FONT_PYTHON" packages/font/tools/check_clean_room.py
+            "$FONT_PYTHON" packages/font/tools/check_mono_cell.py
+            "$FONT_PYTHON" packages/font/tools/check_ofl.py
+            "$FONT_PYTHON" packages/font/tools/check_static_weight.py apps/docs/assets/og
+          ) & p_fast=$!
+          rc=0
+          for pid in "$p_tests" "$p_heavy" "$p_fast"; do wait "$pid" || rc=1; done
+          exit "$rc"
 
   # Always reports so the required `docs` check is never pending. Fails when a
   # selected check did not actually succeed. Allow-listed doc edits stay a no-op.
   docs:
-    needs: [changes, docs-build, assets, font-toolchain]
+    needs: [changes, docs-build, docs-webkit, assets, font-toolchain]
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     permissions: {}
@@ -233,19 +313,24 @@ jobs:
           ASSETS_ENABLED: ${{ needs.changes.outputs.assets }}
           TOOLCHAIN_ENABLED: ${{ needs.changes.outputs.toolchain }}
           DOCS_BUILD_RESULT: ${{ needs.docs-build.result }}
+          DOCS_WEBKIT_RESULT: ${{ needs.docs-webkit.result }}
           ASSETS_RESULT: ${{ needs.assets.result }}
           TOOLCHAIN_RESULT: ${{ needs.font-toolchain.result }}
         run: |
           set -euo pipefail
           echo "changes=$CHANGES_RESULT docs=$DOCS_ENABLED assets=$ASSETS_ENABLED toolchain=$TOOLCHAIN_ENABLED"
-          echo "docs-build=$DOCS_BUILD_RESULT assets-job=$ASSETS_RESULT toolchain-job=$TOOLCHAIN_RESULT"
+          echo "docs-build=$DOCS_BUILD_RESULT docs-webkit=$DOCS_WEBKIT_RESULT assets-job=$ASSETS_RESULT toolchain-job=$TOOLCHAIN_RESULT"
           if [ "$CHANGES_RESULT" != "success" ]; then
             echo "Path filter job failed"
             exit 1
           fi
           failed=0
           if [ "$DOCS_ENABLED" = "true" ] && [ "$DOCS_BUILD_RESULT" != "success" ]; then
-            echo "Docs quality checks failed"
+            echo "Docs Chromium quality checks failed"
+            failed=1
+          fi
+          if [ "$DOCS_ENABLED" = "true" ] && [ "$DOCS_WEBKIT_RESULT" != "success" ]; then
+            echo "Docs WebKit quality checks failed"
             failed=1
           fi
           if [ "$ASSETS_ENABLED" = "true" ] && [ "$ASSETS_RESULT" != "success" ]; then

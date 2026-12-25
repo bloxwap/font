@@ -11,8 +11,6 @@ Suffix conventions:
 """
 from __future__ import annotations
 
-import re
-
 SS_NAMES = {
     "ss01": "Single-storey a",
     "ss02": "Open digits",

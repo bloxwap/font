@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { FONT_VERSION } from './font-version';
-import { TESTER_EVENT, loadFamily, loadGlyphs, loadLanguages, sendToTester, useAsync } from './client-data';
+import { TESTER_EVENT, decodeGlyphs, decodeLanguages, languagesForFamily, loadFamily, loadGlyphs, loadLanguages, resetClientDataCache, sendToTester, useAsync } from './client-data';
 
 test('client-data loaders validate, cache valid payloads, and clear cache on failure', async () => {
+  resetClientDataCache();
   const prevFetch = globalThis.fetch;
   let calls = 0;
   try {
@@ -24,13 +25,45 @@ test('client-data loaders validate, cache valid payloads, and clear cache on fai
     assert.deepEqual(second, first);
     assert.equal(calls, 1);
 
-    // Valid glyphs payload returns glyph array.
+    // Valid compact glyphs payload decodes algorithmic uniXXXX names and Hangul/CJK descriptions.
     globalThis.fetch = (async () => ({
       ok: true,
-      json: async () => ({ assetVersion: FONT_VERSION, id: 'test-fam', glyphs: [{ n: 'a', c: 'Lowercase', s: 'Latin', a: 600, u: 0x61 }] }),
+      json: async () => ({
+        assetVersion: FONT_VERSION,
+        id: 'test-fam',
+        categories: ['Lowercase', 'Hangul syllables', 'Ideographs'],
+        scripts: ['Latin', 'Hangul', 'Han'],
+        rows: [
+          ['a', 0x61, 0, 0, 600, 'Latin small letter a'],
+          ['', 0xac00, 1, 1, 920],
+          ['', 0x4e00, 2, 2, 1000],
+        ],
+      }),
     }) as unknown as Response) as typeof fetch;
     const glyphs = await loadGlyphs('test-fam');
-    assert.equal(glyphs?.length, 1);
+    assert.equal(glyphs?.length, 3);
+    assert.deepEqual(glyphs?.[0], { n: 'a', u: 0x61, c: 'Lowercase', s: 'Latin', a: 600, d: 'Latin small letter a' });
+    assert.deepEqual(glyphs?.[1], { n: 'uniAC00', u: 0xac00, c: 'Hangul syllables', s: 'Hangul', a: 920, d: 'Hangul syllable ga' });
+    assert.deepEqual(glyphs?.[2], { n: 'uni4E00', u: 0x4e00, c: 'Ideographs', s: 'Han', a: 1000, d: 'Cjk unified ideograph-4e00' });
+
+    // Indexed languages.json decodes family tables and projects per-family lists cleanly.
+    const decoded = decodeLanguages({
+      count: 2,
+      families: ['sans', 'sans-kr'],
+      scripts: [
+        { script: 'Latin', count: 1, languages: [{ iso: 'eng', name: 'English', autonym: 'English', speakers: 100, alphabet: 'a', family: 0, families: [0, 1] }] },
+        { script: 'Hangul', count: 1, languages: [{ iso: 'kor', name: 'Korean', autonym: '한국어', speakers: 80, alphabet: 'ㄱ', family: 1, families: [1] }] },
+      ],
+    });
+    assert.equal(decoded.scripts[0]!.languages[0]!.family, 'sans');
+    assert.deepEqual(decoded.scripts[0]!.languages[0]!.families, ['sans', 'sans-kr']);
+    const sansOnly = languagesForFamily(decoded, 'sans');
+    assert.equal(sansOnly.count, 1);
+    assert.deepEqual(sansOnly.scripts.map((s) => s.script), ['Latin']);
+    assert.equal(decodeGlyphs({ id: 'legacy', glyphs: [{ n: 'a', u: 0x61, c: 'Lowercase', s: 'Latin', a: 600 }] }).length, 1);
+    assert.throws(() => decodeGlyphs({ id: 'mixed', rows: [], glyphs: [] }), /Ambiguous glyph payload/);
+    assert.throws(() => decodeGlyphs({ id: 'oob', categories: ['L'], scripts: ['Lat'], rows: [['a', 0x61, 9, 0, 600]] }), /out of bounds/);
+    assert.throws(() => decodeLanguages({ count: 1, families: ['sans'], scripts: [{ script: 'Latin', count: 1, languages: [{ iso: 'en', name: 'English', autonym: '', speakers: 0, alphabet: '', family: 9 }] }] }), /out of bounds/);
 
     // Non-OK response returns null and evicts cache so retry hits fetch again.
     let retryCount = 0;
@@ -50,12 +83,13 @@ test('client-data loaders validate, cache valid payloads, and clear cache on fai
     assert.equal(await loadGlyphs('bad-fam'), null);
   } finally {
     globalThis.fetch = prevFetch;
+    resetClientDataCache();
   }
 });
 
 test('sendToTester dispatches custom event on home page and navigates elsewhere', () => {
-  const prevDoc = globalThis.document;
-  const prevWin = globalThis.window;
+  const prevDoc = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const prevWin = Object.getOwnPropertyDescriptor(globalThis, 'window');
   try {
     const dispatched: CustomEvent[] = [];
     Object.defineProperty(globalThis, 'document', {
@@ -82,8 +116,10 @@ test('sendToTester dispatches custom event on home page and navigates elsewhere'
     sendToTester({ family: 'pixel', text: 'HI', lang: '' });
     assert.match(globalThis.window.location.href, /\?family=pixel&text=HI#tester$/);
   } finally {
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: prevDoc });
-    Object.defineProperty(globalThis, 'window', { configurable: true, value: prevWin });
+    if (prevDoc) Object.defineProperty(globalThis, 'document', prevDoc);
+    else delete (globalThis as Record<string, unknown>).document;
+    if (prevWin) Object.defineProperty(globalThis, 'window', prevWin);
+    else delete (globalThis as Record<string, unknown>).window;
   }
 });
 

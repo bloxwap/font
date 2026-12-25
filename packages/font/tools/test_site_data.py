@@ -97,5 +97,55 @@ class LanguageCacheTests(unittest.TestCase):
                 self.assertFalse(site_data.CACHE.exists())
 
 
+class CodepointBoundsTests(unittest.TestCase):
+    def test_rejects_negative_and_out_of_range_codepoints(self):
+        for bad in (-1, 0xD800, 0xDFFF, 0x110000, 2 ** 31):
+            with self.assertRaises(ValueError):
+                site_data.coverage_of({bad: "a"})
+            with self.assertRaises(ValueError):
+                site_data.category_of(bad)
+        for start, end in ((-1, 5), (0, 0x110000), (0, 2 ** 31)):
+            with self.assertRaises(ValueError):
+                site_data._assigned(start, end)
+        self.assertEqual(site_data._assigned(0x42, 0x41), 0)
+        self.assertEqual(site_data.category_of(0x41), "Uppercase")
+        cov = site_data.coverage_of({0x41: "A"})
+        self.assertEqual(cov["blocks"][0]["name"], "Basic Latin")
+
+    def test_compact_glyphs_and_languages_roundtrip(self):
+        glyphs = [
+            {"n": "a", "u": 0x61, "d": "Latin small letter a", "c": "Lowercase", "s": "Latin", "a": 560},
+            {"n": "uniAC00", "u": 0xAC00, "d": "Hangul syllable ga", "c": "Hangul syllables", "s": "Hangul", "a": 920},
+            {"n": "uni4E00", "u": 0x4E00, "d": "Cjk unified ideograph-4e00", "c": "Ideographs", "s": "Han", "a": 1000},
+            {"n": "a.ss01", "u": None, "d": "Latin small letter a", "c": "Alternates", "s": "Latin", "a": 560, "t": "a", "f": "ss01"},
+            {"n": ".notdef", "u": None, "c": "Unencoded", "s": "Common", "a": 600},
+        ]
+        packed = site_data.encode_glyphs_payload("sans", glyphs, "v1")
+        self.assertEqual(packed["rows"][1][0], "")
+        self.assertEqual(len(packed["rows"][1]), 5)
+        self.assertEqual(site_data.decode_glyphs_payload(packed), glyphs)
+
+        langs = {
+            "count": 1,
+            "scripts": [
+                {"script": "Latin", "count": 1, "languages": [{"iso": "eng", "name": "English", "family": "sans", "families": ["sans", "mono"]}]},
+            ],
+        }
+        enc = site_data.encode_languages_payload(langs, "v1")
+        self.assertEqual(enc["families"], ["sans", "mono"])
+        self.assertEqual(enc["scripts"][0]["languages"][0]["family"], 0)
+        self.assertEqual(enc["scripts"][0]["languages"][0]["families"], [0, 1])
+
+        for bad_payload in (
+            {"rows": [], "categories": [], "scripts": [], "glyphs": []},
+            {"rows": [["a", 0x61, 9, 0, 500]], "categories": ["L"], "scripts": ["Lat"]},
+            {"rows": [["a", 0x61, -1, 0, 500]], "categories": ["L"], "scripts": ["Lat"]},
+            {"rows": [["a", 0xD800, 0, 0, 500]], "categories": ["L"], "scripts": ["Lat"]},
+            {"rows": [["a", 0x61]], "categories": ["L"], "scripts": ["Lat"]},
+        ):
+            with self.assertRaises(ValueError):
+                site_data.decode_glyphs_payload(bad_payload)
+
+
 if __name__ == "__main__":
     unittest.main()

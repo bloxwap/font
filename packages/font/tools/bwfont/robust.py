@@ -18,6 +18,8 @@ GRID = 20
 
 @lru_cache(maxsize=8)
 def _bezier_basis(steps):
+    if not isinstance(steps, int) or isinstance(steps, bool) or steps < 1:
+        raise ValueError(f"steps must be >= 1, got {steps!r}")
     t = np.linspace(0, 1, steps + 1)[1:, None]
     quad = np.hstack(((1 - t) ** 2, 2 * (1 - t) * t, t ** 2))
     cubic = np.hstack(((1 - t) ** 3, 3 * (1 - t) ** 2 * t,
@@ -47,6 +49,8 @@ def _flatten_path(path: pathops.Path, steps=8):
             n_pts += 1
             last = p0
         elif verb == pathops.PathVerb.QUAD:
+            if last is None:
+                raise ValueError("QUAD verb before MOVE")
             p0, (p1, p2) = last, pts
             if steps == 8:
                 seg = quad @ np.array((p0, p1, p2), dtype=np.float64)
@@ -58,6 +62,8 @@ def _flatten_path(path: pathops.Path, steps=8):
             n_pts += steps
             last = p2
         elif verb == pathops.PathVerb.CUBIC:
+            if last is None:
+                raise ValueError("CUBIC verb before MOVE")
             p0, (p1, p2, p3) = last, pts
             if steps == 8:
                 seg = cubic @ np.array((p0, p1, p2, p3), dtype=np.float64)
@@ -72,6 +78,7 @@ def _flatten_path(path: pathops.Path, steps=8):
                 polys.append(np.vstack(chunks))
             chunks = []
             n_pts = 0
+            last = None
     if n_pts > 2:
         polys.append(np.vstack(chunks))
     return polys

@@ -42,3 +42,13 @@ test('shared outlines retain separate Unicode identities and selection keys', ()
   assert.equal(glyphLabel({ ...base, n: 'a.ss01', u: null, c: 'Lowercase', f: 'ss01' }), 'a.ss01, alternate via ss01');
   assert.equal(glyphLabel({ ...base, n: '.notdef', u: null }), '.notdef');
 });
+
+test('out-of-range and non-scalar codepoints do not throw RangeError', () => {
+  for (const bad of [-1, 1.5, Number.NaN, 0x110000]) {
+    assert.equal(glyphText({ ...base, u: bad }), null);
+    assert.equal(glyphText({ ...base, u: bad, t: 'fallback' }), 'fallback');
+    assert.equal(glyphLabel({ ...base, u: bad }), 'a');
+  }
+  assert.equal(glyphText({ ...base, u: 0xd800 }), null);
+  assert.equal(glyphText({ ...base, u: 0xd800, t: 'fallback' }), 'fallback');
+});

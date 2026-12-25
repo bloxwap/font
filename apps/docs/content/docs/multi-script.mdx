@@ -62,20 +62,23 @@ Every built family is included in the stylesheet:
 
 ## Self-hosting it
 
-Download `bloxwap-font.css` and the `fonts/` folder it points to, and keep their relative layout: the CSS refers to `fonts/<Family>/variable/<file>.woff2` relative to itself.
+Download `bloxwap-font.css` and the `fonts/` folder it points to, and keep their relative layout: core families refer to `fonts/<Family>/variable/subsets/<file>.<subset>.woff2` (`latin`, `greek`, `cyrillic`, `other`), while companion families refer to `fonts/<Family>/variable/<file>.woff2`.
 
 ```text
 your-site/
   bloxwap-font.css
   fonts/
-    BloxwapSans/variable/BloxwapSans[wght].woff2
-    BloxwapSans/variable/BloxwapSans-Italic[wght].woff2
-    BloxwapMono/variable/…
-    BloxwapPixel/variable/…
-    BloxwapSansKR/variable/…
-    BloxwapSansHebrew/variable/…
-    BloxwapSansArmenian/variable/…
-    BloxwapSansGeorgian/variable/…
+    BloxwapSans/variable/subsets/BloxwapSans[wght].{latin,greek,cyrillic,other}.woff2
+    BloxwapSans/variable/subsets/BloxwapSans-Italic[wght].{latin,greek,cyrillic,other}.woff2
+    BloxwapMono/variable/subsets/…
+    BloxwapPixel/variable/subsets/…
+    BloxwapSansArabic/variable/…     (and BloxwapMonoArabic)
+    BloxwapSansArmenian/variable/…   (and BloxwapMonoArmenian)
+    BloxwapSansGeorgian/variable/…   (and BloxwapMonoGeorgian)
+    BloxwapSansHebrew/variable/…     (and BloxwapMonoHebrew)
+    BloxwapSansJP/variable/…         (and BloxwapMonoJP)
+    BloxwapSansKR/variable/…         (and BloxwapMonoKR)
+    BloxwapSansSC/variable/…         (and BloxwapMonoSC)
 ```
 
 The `?v=` query on each URL is a content hash for cache-busting; it is harmless on any server.

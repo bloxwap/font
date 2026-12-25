@@ -18,8 +18,6 @@ anchors, and marks the glyph fixed.
 """
 from __future__ import annotations
 
-import math
-
 from ..skeleton import G, _transform_stroke, shift
 
 MONO = 600.0
@@ -96,6 +94,8 @@ def MWF(g):           # stroke factor of small marks
 # ---------------------------------------------------------------------------
 
 def _seg_pts(sg, n=12):
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ValueError(f"n must be a positive integer, got {n!r}")
     if sg.kind == "line":
         return list(sg.pts)
     p0, p1, p2, p3 = sg.pts
@@ -187,13 +187,6 @@ def dots(g: G, pat, cx, y, above=True, d=None):
         for ox in row:
             g.dot(cx + ox * s, yc, d)
     return y + sg * (d + (len(rows) - 1) * step)
-
-
-def dots_width(g, pat):
-    d = D(g)
-    s = d + DG(g)
-    rows = DOT_ROWS[pat]
-    return d + s * max(max(r) - min(r) for r in rows)
 
 
 # ---------------------------------------------------------------------------
@@ -433,6 +426,8 @@ def apply_decor(c: Ctx, tokens):
     bot = None
     gap = DG(g) * 1.1
     for t in tokens:
+        if not isinstance(t, str) or not t:
+            raise ValueError(f"unknown decor {t!r}")
         if t[0] == "a" and t[1:] in DOT_ROWS:
             ay2 = dots(g, t[1:], ax, ay, True)
             top = ay2

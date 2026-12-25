@@ -21,10 +21,11 @@ export interface Language {
 }
 export interface LanguageScript { script: string; count: number; languages: Language[] }
 export interface Languages { count: number; scripts: LanguageScript[]; skipped?: boolean; error?: string }
+export interface LanguageSummary { count: number; scripts: ScriptCount[]; skipped?: boolean; error?: string }
 export interface ScriptCount { script: string; count: number }
 export interface Block { name: string; start: number; end: number; count: number; assigned: number }
 export interface Coverage { codepoints: number; scripts: ScriptCount[]; blocks: Block[] }
-export interface FileGroup { count: number; bytes: number; files: { name: string; bytes: number }[] }
+export interface FileGroup { count: number; bytes: number }
 export interface WebFile { path: string; name: string; bytes: number; variable: boolean }
 export interface ZipFile { path: string; bytes: number }
 export interface Files { formats: Partial<Record<'otf' | 'ttf' | 'woff2' | 'woff' | 'variable', FileGroup>>; web: WebFile[]; zip: ZipFile | null }
@@ -36,7 +37,7 @@ export interface FamilyData {
   version: string; hasItalic: boolean; web: boolean; generated: string;
   metrics: Metrics; axes: Axis[]; instances: Instance[]; features: Feature[]; locl: Locl[];
   categories: { name: string; count: number }[]; glyphScripts: string[];
-  languages: Languages; coverage: Coverage; files: Files; counts: Counts;
+  languages: LanguageSummary; coverage: Coverage; files: Files; counts: Counts;
 }
 
 /** One glyph in public/data/<id>.glyphs.json (keys are short to keep CJK lists small). */

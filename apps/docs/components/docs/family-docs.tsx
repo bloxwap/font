@@ -5,13 +5,13 @@
 import { CodeBlock, Pre } from 'fumadocs-ui/components/codeblock';
 import { ServerCodeBlock } from 'fumadocs-ui/components/codeblock.rsc';
 import type { CSSProperties, ReactNode } from 'react';
-import { getCatalog, getCatalogEntry, getFamily, getIndex, getMetas, getReadyFamilies, readPublic, toGlyphFamily } from '@/lib/font-data';
+import { getCatalogEntry, getFamily, getIndex, getMetas, getReadyFamilies, readPublic, toGlyphFamily } from '@/lib/font-data';
 import { fontStack, shortName } from '@/lib/families';
 import { DEFAULT_ON, featureDescription, featureRank, featureSample } from '@/lib/features';
-import { fmtBytes, fmtNum, hex, plural } from '@/lib/format';
+import { fmtBytes, fmtNum, hex } from '@/lib/format';
 import { downloadUrl, fileUrl } from '@/lib/site';
 import type { FamilyData } from '@/lib/types';
-import { GlyphBrowser } from '@/components/home/glyph-browser';
+import { GlyphBrowserDynamic } from './glyph-browser-dynamic';
 import { FamilySpecimenClient } from './family-specimen';
 import { InDevelopmentCallout } from './in-development';
 import { LazyLanguageSupport } from './lazy-language-support';
@@ -34,7 +34,7 @@ export function InDevelopment({ id }: { id: string }) {
   const data = getFamily(id);
   if (data) return null;
   const entry = getCatalogEntry(id);
-  const packs = entry?.packs.map((p) => PACK_LABEL[p] ?? p).join(' + ');
+  const packs = entry?.packs.map((p) => (Object.hasOwn(PACK_LABEL, p) ? PACK_LABEL[p] : p)).join(' + ');
   return <InDevelopmentCallout name={familyName(id)} packs={packs} />;
 }
 
@@ -116,7 +116,7 @@ export function FeatureTable({ id }: { id: string }) {
       const style = (enabled: boolean): CSSProperties => ({ fontFamily: stack, fontFeatureSettings: `"${f.tag}" ${enabled ? 1 : 0}`, ...(f.tag === 'pnum' || f.tag === 'tnum' ? { fontVariantNumeric: 'normal' } : {}) });
       return <tr key={f.tag}>
         <td><code>{f.tag}</code></td>
-        <td><strong>{f.label ?? f.name}</strong><br /><span style={{ color: 'var(--muted-foreground)', fontSize: 14 }}>{featureDescription(f.tag, f.name, f.chars, f.label)}{on ? ' On by default.' : ''}{!f.toggle ? ' Applied automatically.' : ''}</span></td>
+        <td><strong>{f.label ?? f.name}</strong><br /><span style={{ color: 'var(--muted-foreground)', fontSize: 14 }}>{featureDescription(f.tag, f.name, f.chars)}{on ? ' On by default.' : ''}{!f.toggle ? ' Applied automatically.' : ''}</span></td>
         <td>{sample ? <div className="bw-preview" lang={f.tag === 'locl' ? 'ro' : undefined}>
           <span>off</span><span style={style(false)}>{sample}</span>
           <span>on</span><span className="on" style={style(true)}>{sample}</span>
@@ -147,7 +147,7 @@ export function ScriptCoverage({ id, minimum = 8 }: { id: string; minimum?: numb
 }
 
 /** Highlights such as "11,172 Hangul syllables" for a family (empty when it has none). */
-export function scriptHighlights(data: FamilyData): string[] {
+function scriptHighlights(data: FamilyData): string[] {
   const out: string[] = [];
   const block = (name: string) => data.coverage.blocks.find((b) => b.name === name)?.count ?? 0;
   const script = (name: string) => data.coverage.scripts.find((s) => s.script === name)?.count ?? 0;
@@ -205,7 +205,7 @@ export function FamilyCatalog() {
       return <tr key={entry.id}>
         <td style={{ fontFamily: data ? fontStack(entry.name, entry.style) : undefined }}>{entry.name}</td>
         <td>{entry.style === 'pixel' ? 'Pixel display' : entry.style === 'mono' ? 'Monospaced' : 'Proportional'}{entry.italic ? ' + italics' : ''}</td>
-        <td>{entry.packs.map((p) => PACK_LABEL[p] ?? p).join(' + ')}</td>
+        <td>{entry.packs.map((p) => (Object.hasOwn(PACK_LABEL, p) ? PACK_LABEL[p] : p)).join(' + ')}</td>
         <td>{data ? `${fmtNum(data.counts.glyphs)} glyphs` : <span className="wip-badge">In development</span>}</td>
       </tr>;
     })}</tbody>
@@ -215,19 +215,14 @@ export function FamilyCatalog() {
 /** The generated stylesheet as shipped, with long unicode-range lists shortened for reading. */
 export async function CombinedCss({ full }: { full?: boolean }) {
   const css = readPublic('bloxwap-font.css') ?? '/* bloxwap-font.css has not been generated yet */';
-  const shown = full ? css : css.replace(/(unicode-range: )([^;]{120,});/g, (_m, k: string, v: string) => {
-    const parts = v.split(', ');
-    return `${k}${parts.slice(0, 4).join(', ')}, … /* ${parts.length} ranges */;`;
+  const shown = full ? css : css.replace(/(unicode-range:\s*)([^;}]{120,})/g, (_m, k: string, v: string) => {
+    const parts = v.split(/,\s*/);
+    return `${k}${parts.slice(0, 4).join(', ')}, … /* ${parts.length} ranges */`;
   });
   // Render without per-token Shiki spans (~650 KB HTML/Flight savings for this 550-line generated file).
   return <CodeBlock title="bloxwap-font.css" className="bw-css-file" viewportProps={{ 'aria-label': 'Generated font stylesheet, horizontally scrollable' }}>
     <Pre><code>{shown.trimEnd()}</code></Pre>
   </CodeBlock>;
-}
-
-/** A code block whose text is generated from the data (paths, versions). */
-export async function GeneratedCode({ lang, code, title }: { lang: string; code: string; title?: string }) {
-  return <ServerCodeBlock lang={lang} code={code} codeblock={{ title, viewportProps: { 'aria-label': `${title ?? `${lang} code`}, horizontally scrollable` } }} />;
 }
 
 /** @font-face rules for one family's variable fonts, with real file names. */
@@ -243,7 +238,9 @@ export async function FontFaceSnippet({ id, base = '/fonts' }: { id: string; bas
   font-style: ${/Italic/.test(w.name) ? 'italic' : 'normal'};
   font-display: swap;
 }`).join('\n');
-  return <ServerCodeBlock lang="css" code={rules} codeblock={{ viewportProps: { 'aria-label': `${data.cssFamily} @font-face rules, horizontally scrollable` } }} />;
+  return <ServerCodeBlock lang="css" code={rules} theme="github-dark"
+    transformers={[{ name: 'strip-shiki-bg', pre(node) { delete node.properties.style; } }]}
+    codeblock={{ viewportProps: { 'aria-label': `${data.cssFamily} @font-face rules, horizontally scrollable` } }} />;
 }
 
 /** The OFL text, read from OFL.txt. */
@@ -295,10 +292,5 @@ export function WebFiles({ id }: { id: string }) {
 /** The glyph browser from the home page, embedded in a docs page. */
 export function GlyphBrowserEmbed({ initial = 'sans' }: { initial?: string }) {
   const metas = getMetas();
-  return <div className="bw-embed not-prose"><GlyphBrowser families={metas.map(toGlyphFamily)} initial={initial} eyebrow={null} /></div>;
-}
-
-/** Number of families defined (built or not), for prose. */
-export function CatalogCount() {
-  return <>{getCatalog().length}</>;
+  return <div className="bw-embed not-prose"><GlyphBrowserDynamic families={metas.map(toGlyphFamily)} initial={initial} eyebrow={null} /></div>;
 }

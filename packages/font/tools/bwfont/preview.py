@@ -1,10 +1,10 @@
 """Quick PNG previews straight from the generator (no font compile)."""
 from __future__ import annotations
 
+import math
+
 import pathops
 from PIL import Image, ImageChops, ImageDraw
-
-from .geometry import Contour, flatten
 
 
 def union(contours):
@@ -15,6 +15,8 @@ def union(contours):
 
 def path_polys(path, steps=10):
     """Flatten a pathops path into polygons."""
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1:
+        raise ValueError(f"steps must be a positive integer, got {steps!r}")
     polys = []
     cur = []
     last = None
@@ -28,6 +30,8 @@ def path_polys(path, steps=10):
             cur.append(pts[0])
             last = pts[0]
         elif verb == pathops.PathVerb.QUAD:
+            if last is None:
+                raise ValueError("QUAD verb before MOVE")
             p0 = last
             p1, p2 = pts
             for i in range(1, steps + 1):
@@ -37,6 +41,8 @@ def path_polys(path, steps=10):
                             mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]))
             last = p2
         elif verb == pathops.PathVerb.CUBIC:
+            if last is None:
+                raise ValueError("CUBIC verb before MOVE")
             p0 = last
             p1, p2, p3 = pts
             for i in range(1, steps + 1):
@@ -50,6 +56,7 @@ def path_polys(path, steps=10):
             if cur:
                 polys.append(cur)
             cur = []
+            last = None
     if cur:
         polys.append(cur)
     return polys
@@ -58,10 +65,20 @@ def path_polys(path, steps=10):
 def render_line(items, size=120, upm=1000, pad=20, asc=960, desc=-260, fg=0, bg=255,
                 outlines=False):
     """items: list of (contours, advance).  Returns a PIL image (black on white)."""
+    if not math.isfinite(upm) or upm <= 0:
+        raise ValueError(f"upm must be > 0, got {upm!r}")
+    if not math.isfinite(size) or size <= 0:
+        raise ValueError(f"size must be > 0, got {size!r}")
+    if not math.isfinite(pad) or pad < 0:
+        raise ValueError(f"pad must be >= 0, got {pad!r}")
+    if not (math.isfinite(asc) and math.isfinite(desc)) or asc <= desc:
+        raise ValueError(f"asc must be > desc, got asc={asc!r}, desc={desc!r}")
+    if not all(math.isfinite(a) for _, a in items):
+        raise ValueError("item advances must be finite")
     ss = 3
     scale = size / upm * ss
-    width = int(sum(a for _, a in items) * scale + 2 * pad * ss) + 1
-    height = int((asc - desc) * scale + 2 * pad * ss)
+    width = max(ss, int(sum(a for _, a in items) * scale + 2 * pad * ss) + 1)
+    height = max(ss, int((asc - desc) * scale + 2 * pad * ss))
     img = Image.new("L", (width, height), 0)
     x = pad * ss
     for contours, adv in items:
@@ -88,9 +105,19 @@ def render_line(items, size=120, upm=1000, pad=20, asc=960, desc=-260, fg=0, bg=
 
 def render_outline(contours, adv, size=600, upm=1000, asc=960, desc=-260, pad=20, lines=()):
     """Large single-glyph view with points shown (for design review)."""
+    if not math.isfinite(upm) or upm <= 0:
+        raise ValueError(f"upm must be > 0, got {upm!r}")
+    if not math.isfinite(size) or size <= 0:
+        raise ValueError(f"size must be > 0, got {size!r}")
+    if not math.isfinite(pad) or pad < 0:
+        raise ValueError(f"pad must be >= 0, got {pad!r}")
+    if not math.isfinite(adv):
+        raise ValueError(f"advance must be finite, got {adv!r}")
+    if not (math.isfinite(asc) and math.isfinite(desc)) or asc <= desc:
+        raise ValueError(f"asc must be > desc, got asc={asc!r}, desc={desc!r}")
     scale = size / upm
-    width = int(max(adv, 300) * scale + 2 * pad)
-    height = int((asc - desc) * scale + 2 * pad)
+    width = max(1, int(max(adv, 300) * scale + 2 * pad))
+    height = max(1, int((asc - desc) * scale + 2 * pad))
     img = Image.new("RGB", (width, height), (255, 255, 255))
     d = ImageDraw.Draw(img)
     tx = lambda p: (pad + p[0] * scale, pad + (asc - p[1]) * scale)

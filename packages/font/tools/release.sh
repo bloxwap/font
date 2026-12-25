@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Publish the download zips as GitHub Release assets. `bun run fonts:build` writes them to
-# apps/docs/public/downloads/ (ignored by git); the website links to releases/latest/download/<name>.zip.
+# apps/docs/public/downloads/ (ignored by git); the website links to releases/download/<RELEASE_TAG>/<name>.zip.
 #   tools/release.sh            tag v<@bloxwap/font version> (packages/npm/package.json), e.g. v0.1.0
 #   tools/release.sh v0.1.1     explicit tag
 # One version everywhere: the GitHub Release tag follows the npm package, and publishing the release

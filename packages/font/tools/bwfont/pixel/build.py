@@ -17,7 +17,7 @@ from ..build import GlyphOut
 from ..features import make_features, glyph_order
 from ..meta import copyright_notice
 from . import art
-from .art import ADV, CELL
+from .art import CELL
 from .compose import compose_all
 from .geom import pixel, italic_dx, ITALIC_ANGLE
 
@@ -204,22 +204,6 @@ def write_ufo(path: Path, style: str, weight: int, italic: bool, size: float,
     f.save(path, overwrite=True, validate=False)
 
 
-def pixel_features(outs, italic):
-    """features.make_features plus a local fix: the core builds @FigNumr and
-    @FigDnom from two independent set iterations, so their orders can
-    disagree (class-to-class substitution then maps 4 -> three.dnom).
-    Rebuild @FigDnom (and sort @FigDefault/@FigNumr) so they are paired."""
-    import re
-    fea = make_features(FAMILY, outs, italic)
-    m = re.search(r"@FigDefault = \[([^\]]*)\];", fea)
-    if m:
-        bases = sorted(m.group(1).split())
-        fea = re.sub(r"@FigDefault = \[[^\]]*\];", f"@FigDefault = [{' '.join(bases)}];", fea)
-        fea = re.sub(r"@FigNumr = \[[^\]]*\];", f"@FigNumr = [{' '.join(b + '.numr' for b in bases)}];", fea)
-        fea = re.sub(r"@FigDnom = \[[^\]]*\];", f"@FigDnom = [{' '.join(b + '.dnom' for b in bases)}];", fea)
-    return fea
-
-
 def master_style(wn, rond, italic):
     """Default-roundness masters carry plain style names (the default master
     becomes the VF's default name); the others are tagged Square / Round."""
@@ -227,14 +211,6 @@ def master_style(wn, rond, italic):
     if italic:
         return "Italic" if base == "Regular" else f"{base} Italic"
     return base
-
-
-def master_files():
-    for italic in (False, True):
-        for w, wn, size in WGHT_MASTERS:
-            for rond in ROND_MASTERS:
-                fn = f"{PS}-{wn}{'Italic' if italic else ''}-R{rond}.ufo"
-                yield italic, w, wn, size, rond, fn
 
 
 def generate_pixel(outdir: Path):
@@ -257,7 +233,7 @@ def generate_pixel(outdir: Path):
             if set(outs) != names:
                 raise SystemExit(f"pixel {k}: glyph set mismatch {sorted(names ^ set(outs))[:20]}")
         order = glyph_order(ref_outs)
-        fea = pixel_features(ref_outs, italic)
+        fea = make_features(FAMILY, ref_outs, italic)
         for (wn, rond), (size, (outs, cmap, skipped)) in masters.items():
             w = {n: v for v, n, _ in WGHT_MASTERS}[wn]
             fn = f"{PS}-{wn}{'Italic' if italic else ''}-R{rond}.ufo"

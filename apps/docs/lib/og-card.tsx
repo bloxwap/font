@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tokens } from '@bloxwap/hig/tokens';
 import { ImageResponse } from 'next/og';
+import { recompressOpaquePngToRgb } from './png-rgb';
 import { socialImageSize } from './social';
 
 // The glass artwork and wordmark are baked once. Each route supplies its own copy at build time.
@@ -28,7 +29,7 @@ export async function renderSocialCard(options: {
   description: string;
   category: string;
   home?: boolean;
-}): Promise<ImageResponse> {
+}): Promise<Response> {
   const [bold, black, image] = await assets;
   const title = clamp(options.title, 66);
   const split = title.indexOf(' Font');
@@ -41,7 +42,7 @@ export async function renderSocialCard(options: {
   const description = options.home
     ? 'Rounded Sans, Mono and Pixel typefaces for interfaces, code and screens.'
     : clamp(options.description, 130);
-  return new ImageResponse(
+  const rendered = new ImageResponse(
     <div
       style={{
         display: 'flex',
@@ -111,4 +112,6 @@ export async function renderSocialCard(options: {
       ],
     },
   );
+  const png = recompressOpaquePngToRgb(Buffer.from(await rendered.arrayBuffer()));
+  return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png' } });
 }
