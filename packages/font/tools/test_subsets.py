@@ -87,6 +87,8 @@ def font_runs(text, groups):
 
 def shape(font, text, location, language, features=None):
     if hb is None:
+        if features is not None:
+            raise RuntimeError('uharfbuzz is required to verify OpenType feature shaping')
         from fontTools.varLib.instancer import instantiateVariableFont
         instance = instantiateVariableFont(font, location, inplace=False)
         cmap = instance.getBestCmap()
@@ -243,7 +245,7 @@ class Subsets(unittest.TestCase):
         cls._open_fonts = []
 
     def test_coverage_shared_overlap_and_preserved_font_data(self):
-        css = (PUBLIC / 'bloxwap-font.css').read_text()
+        css = (PUBLIC / 'bloxwap-font.css').read_text(encoding='utf-8')
         rules = {}
         for face in re.findall(r'@font-face\s*\{[^}]*\}', css):
             url = re.search(r'url\("([^\"]+)"\)', face)[1]

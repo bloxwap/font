@@ -15,7 +15,8 @@ class ToolchainTests(unittest.TestCase):
             req.write_text("fontmake==3.12.0\n", encoding="utf-8")
             with patch.dict(os.environ, {"BWFONT_ALLOW_TOOLCHAIN_DRIFT": ""}, clear=False):
                 os.environ.pop("BWFONT_ALLOW_TOOLCHAIN_DRIFT", None)
-                with patch("toolchain.metadata.version", return_value="3.12.1"):
+                with (patch.object(toolchain.sys, "version_info", (3, 12, 0)),
+                      patch("toolchain.metadata.version", return_value="3.12.1")):
                     with self.assertRaises(SystemExit) as raised:
                         toolchain.check_toolchain(req)
             self.assertIn("fontmake 3.12.1 != 3.12.0", str(raised.exception))

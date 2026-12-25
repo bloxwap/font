@@ -12,7 +12,7 @@ const scripts = [
 ];
 
 for (const script of scripts) {
-  test(`${script.name}: real fonts and specimens`, async ({ page, request }) => {
+  test(`${script.name}: real fonts and specimens`, async ({ page, request }, testInfo) => {
     await gotoHydrated(page, new URL(`docs/families/sans-${script.id}/`, live!).href);
     // A ready family must not fall back to the HIG 'in development' callout (InDevelopment).
     await expect(page.locator('.bw-callout')).toHaveCount(0);
@@ -48,7 +48,7 @@ for (const script of scripts) {
       await expect(sans).toHaveCSS('font-style', 'italic');
     }
     if (process.env.SCRIPT_SCREENSHOTS) {
-      await page.screenshot({ path: `${process.env.SCRIPT_SCREENSHOTS}/${script.id}-page.png`, fullPage: true });
+      await page.screenshot({ path: `${process.env.SCRIPT_SCREENSHOTS}/${testInfo.project.name}-${script.id}-page.png`, fullPage: true });
     }
   });
 }

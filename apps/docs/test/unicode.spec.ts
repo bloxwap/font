@@ -77,19 +77,23 @@ test('Unicode names are searchable and unreachable glyphs cannot be copied', asy
     await ready;
     await route.continue();
   });
-  await gotoHydrated(page, live!);
-  const glyphs = page.locator('#glyphs');
-  const search = glyphs.getByRole('searchbox', { name: 'Search glyphs' });
-  // Loading data completes after hydration; input must not accept a query that React discards.
-  await expect(search).toBeDisabled();
-  releaseGlyphs();
-  await expect(search).toBeEnabled();
-  await search.fill('Greek small letter alpha');
-  await expect(glyphs.getByRole('option', { name: 'Greek small letter alpha, U+03B1', exact: true })).toBeVisible();
-  await glyphs.getByRole('searchbox', { name: 'Search glyphs' }).fill('.notdef');
-  await expect(glyphs.getByRole('listbox').getByRole('option')).toHaveCount(1);
-  await expect(glyphs.getByRole('button', { name: 'Copy character', exact: true })).toBeDisabled();
-  await expect(glyphs.getByRole('button', { name: 'Use in tester', exact: true })).toBeDisabled();
+  try {
+    await gotoHydrated(page, live!);
+    const glyphs = page.locator('#glyphs');
+    const search = glyphs.getByRole('searchbox', { name: 'Search glyphs' });
+    // Loading data completes after hydration; input must not accept a query that React discards.
+    await expect(search).toBeDisabled();
+    releaseGlyphs();
+    await expect(search).toBeEnabled();
+    await search.fill('Greek small letter alpha');
+    await expect(glyphs.getByRole('option', { name: 'Greek small letter alpha, U+03B1', exact: true })).toBeVisible();
+    await glyphs.getByRole('searchbox', { name: 'Search glyphs' }).fill('.notdef');
+    await expect(glyphs.getByRole('listbox').getByRole('option')).toHaveCount(1);
+    await expect(glyphs.getByRole('button', { name: 'Copy character', exact: true })).toBeDisabled();
+    await expect(glyphs.getByRole('button', { name: 'Use in tester', exact: true })).toBeDisabled();
+  } finally {
+    releaseGlyphs();
+  }
 });
 
 test('shared mu glyph offers separately named Unicode choices', async ({ page }) => {
