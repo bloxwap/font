@@ -20,20 +20,7 @@ KERN_CATS = ("Lu", "Ll", "Lt", "Nd", "Po", "Pi", "Pf", "Ps", "Pe", "Pd")
 
 
 class Prof:
-    __slots__ = ("name", "left", "right", "adv", "zone", "script", "l_arr", "r_arr")
-
-
-def _script(o):
-    for u in o.unicodes:
-        try:
-            nm = unicodedata.name(chr(u))
-        except ValueError:
-            continue
-        for s in ("LATIN", "GREEK", "CYRILLIC"):
-            if nm.startswith(s):
-                return s
-        return "COMMON"
-    return None
+    __slots__ = ("name", "left", "right", "adv", "zone", "l_arr", "r_arr")
 
 
 def _cat(o):
@@ -120,7 +107,7 @@ def _bandsig(v, clip=140.0, empty=175.0):
     return np.array(out)
 
 
-def _cluster(bases, sig, zone, script, tol=36.0):
+def _cluster(bases, sig, zone, tol=36.0):
     """Greedy clustering of glyph sides by banded depth signature."""
     reps = []
     out = {}
@@ -167,7 +154,6 @@ def make_kerning(family, params, outs, state=None, fresh=False):
         members.setdefault(base, []).append(name)
     bases = sorted(members)
     profs = {b: _profile(outs[b], params) for b in bases}
-    scripts = {b: _script(outs[b]) for b in bases}
     for pr in profs.values():
         pr.l_arr = _arr(pr.left)
         pr.r_arr = _arr(pr.right)
@@ -182,8 +168,8 @@ def make_kerning(family, params, outs, state=None, fresh=False):
             return _bandsig(v - np.nanmin(v)) if np.isfinite(np.nanmin(v)) else np.full(9, 175.0)
         s1 = {b: np.append(sig1(b), np.nanmin(profs[b].adv - profs[b].r_arr) * 1.6) for b in bases}
         s2 = {b: np.append(sig2(b), np.nanmin(profs[b].l_arr) * 1.6) for b in bases}
-        c1 = _cluster(bases, s1, zone, scripts)
-        c2 = _cluster(bases, s2, zone, scripts)
+        c1 = _cluster(bases, s1, zone)
+        c2 = _cluster(bases, s2, zone)
         # The italic Z's top bar projects into the space above the diagonal.
         # Its band averages resemble A, but sharing A's kern collides in VZ/WZ.
         if params.slant and "Z" in c2:
@@ -205,7 +191,8 @@ def make_kerning(family, params, outs, state=None, fresh=False):
     def ref_of(a, b):
         if a in profs and b in profs:
             v, _ = _vg_batch(profs[a], [profs[b]])
-            return float(v[0])
+            val = float(v[0])
+            return val if np.isfinite(val) else None
         return None
     ref_lc = ref_of("n", "n") or 120.0
     ref_uc = ref_of("H", "H") or ref_lc * 1.1

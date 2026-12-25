@@ -575,7 +575,7 @@ pre.term b { font-weight: 700; }
 .g-inspect { position: sticky; top: 76px; padding: 0; overflow: hidden; }
 .gi-stage { position: relative; display: grid; place-items: center; height: 300px; width: 100%; border: 0; background: var(--background); cursor: copy; overflow: hidden; color: inherit; }
 .gi-box { position: relative; display: inline-block; }
-.gi-glyph { position: relative; z-index: 1; display: inline-block; min-width: 2px; font-size: 180px; line-height: var(--gi-lh, 1.2); color: var(--foreground); white-space: pre; box-shadow: -1px 0 0 var(--guide), 1px 0 0 var(--guide); }
+.gi-glyph { position: relative; z-index: 1; display: inline-block; min-width: 2px; font-size: 180px; line-height: 1.2; color: var(--foreground); white-space: pre; box-shadow: -1px 0 0 var(--guide), 1px 0 0 var(--guide); }
 .gi-glyph.no-preview { font: 500 14px/1.4 var(--f-mono); color: var(--muted-foreground); box-shadow: none; white-space: normal; text-align: center; padding: 0 24px; }
 .gi-lines { position: absolute; inset: 0; pointer-events: none; }
 .gi-line { position: absolute; left: -50vw; right: -50vw; height: 0; border-top: 1px dashed var(--guide); }
