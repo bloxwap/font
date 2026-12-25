@@ -42,7 +42,12 @@ test('expanding web fonts loads the variable file list and release zip once from
   expect(requests).toBe(0);
   const details = page.locator('#download .dl-card').first().locator('details');
   await expect(details.locator('a')).toHaveCount(0);
+  // Scrolling down to #download triggers IntersectionObserver in #languages above it;
+  // wait for that async layout expansion to settle before clicking <summary> (WebKit lacks scroll anchoring).
+  await details.locator('summary').scrollIntoViewIfNeeded();
+  await expect(page.locator('#languages .l-card').first()).toBeVisible();
   await details.locator('summary').click();
+  await expect(details).toHaveAttribute('open', '');
   await expect(details.locator('li a')).toHaveCount(data.files.web.length);
   await expect(details.getByRole('link', { name: 'Static web fonts in the family zip' })).toHaveAttribute('href', `https://github.com/bloxwap/font/releases/download/${RELEASE_TAG}/BloxwapSans.zip`);
   for (const file of data.files.web) {
@@ -61,7 +66,10 @@ test('missing web-font JSON leaves the download card usable', async ({ page }) =
   await page.route('**/data/sans.json', (route) => route.fulfill({ status: 404 }));
   await gotoHydrated(page, live!);
   const card = page.locator('#download .dl-card').first();
+  await card.locator('summary').scrollIntoViewIfNeeded();
+  await expect(page.locator('#languages .l-card').first()).toBeVisible();
   await card.locator('summary').click();
+  await expect(card.locator('details')).toHaveAttribute('open', '');
   await expect(card.getByRole('status')).toHaveText('Web font data isn’t available yet.');
   await expect(card.getByRole('link', { name: /Download Sans/ })).toBeVisible();
 });
