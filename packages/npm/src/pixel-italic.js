@@ -12,8 +12,8 @@ const BloxwapPixel = localFont({
   src: [{ path: '../fonts/BloxwapPixel/BloxwapPixel-Italic-Variable.woff2', weight: '100 900', style: 'italic' }],
   display: 'swap',
   preload: false,
-  // Like ./pixel.js, no metric-adjusted fallback face.
-  adjustFontFallback: false,
+  // Like ./pixel.js, Bloxwap Pixel has no non-Latin companion scripts, so enable metric-adjusted fallback.
+  adjustFontFallback: 'Arial',
 });
 
 export default BloxwapPixel;

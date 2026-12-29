@@ -1,6 +1,6 @@
 {
   "name": "@bloxwap/font",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Bloxwap Sans, Mono and Pixel: variable web fonts and native TTFs for every script in one package. Selective CSS, Next.js loaders and typed Metro asset maps.",
   "type": "module",
   "license": "OFL-1.1",
@@ -50,9 +50,17 @@
       "types": "./src/sans.d.ts",
       "default": "./src/sans.js"
     },
+    "./sans-latin": {
+      "types": "./src/sans-latin.d.ts",
+      "default": "./src/sans-latin.js"
+    },
     "./mono": {
       "types": "./src/mono.d.ts",
       "default": "./src/mono.js"
+    },
+    "./mono-latin": {
+      "types": "./src/mono-latin.d.ts",
+      "default": "./src/mono-latin.js"
     },
     "./pixel": {
       "types": "./src/pixel.d.ts",

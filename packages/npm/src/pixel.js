@@ -15,6 +15,7 @@ export const BloxwapPixel = localFont({
   src: [{ path: '../fonts/BloxwapPixel/BloxwapPixel-Variable.woff2', weight: '100 900' }],
   variable: '--font-bloxwap-pixel',
   display: 'swap',
-  adjustFontFallback: false,
+  // Bloxwap Pixel has no non-Latin companion scripts, so a metric-adjusted fallback prevents CLS during swap.
+  adjustFontFallback: 'Arial',
   fallback: ['ui-monospace', 'monospace'],
 });

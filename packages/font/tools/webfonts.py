@@ -61,7 +61,15 @@ GROUPS = {
 # punctuation must remain in the same shaping font as their script letters.
 SUBSET_RANGES = {
     "latin": "0000-02FF,2000-206F,2070-209F,20A0-20CF,2113,2116,2122,2E00-2E7F,FEFF,FFFD",
+    "latin-basic": "0000-00FF,2013-2014,2018-201D,2022,2026,20AC,2122,2190-2194,21D2,2212,FEFF,FFFD",
 }
+
+# Core UI OpenType features retained in the compact `latin-basic` subset (tabular/proportional
+# numerals, slashed zero, kerning, standard & contextual code ligatures, mark positioning).
+LATIN_BASIC_FEATURES = [
+    "kern", "liga", "calt", "tnum", "pnum", "lnum", "onum", "zero", "ccmp", "locl", "mark", "mkmk",
+]
+LATIN_BASIC_FAMILIES = frozenset({"sans", "mono"})
 
 # Shared by every text script: ASCII/Latin-1 punctuation and numbers, modifier
 # symbols, combining marks, spacing/punctuation, superscripts, currency, and
@@ -88,14 +96,23 @@ def core_subsets(cps: set[int]) -> dict[str, set[int]]:
     return {name: mine for name, mine in groups.items() if mine}
 
 
+def latin_basic_subset(cps: set[int]) -> set[int]:
+    """Compact Basic Latin + Latin-1 + UI punctuation/arrows subset for fast web preloading."""
+    return cps & set(subset.parse_unicodes(SUBSET_RANGES["latin-basic"]))
+
+
 def subset_path(source: Path, name: str) -> Path:
     return source.parent / "subsets" / f"{source.stem}.{name}.woff2"
 
 
 def _write_one_subset(args):
-    source, name, cps = args
+    if len(args) == 4:
+        source, name, cps, layout_features = args
+    else:
+        source, name, cps = args
+        layout_features = ["*"]
     options = subset.Options()
-    options.layout_features = ["*"]
+    options.layout_features = layout_features
     options.hinting = True
     options.glyph_names = False
     options.notdef_glyph = True
@@ -126,25 +143,34 @@ def _write_one_subset(args):
     return target.name, target.stat().st_size, len(cps)
 
 
-def write_subsets(public: Path = PUBLIC):
+def write_subsets(public: Path = PUBLIC, *, include_latin_basic: bool = True):
     """Subset the shipped WOFF2s without rebuilding, editing or instancing outlines.
 
     Fixed source timestamps, glyph ordering and fontTools' canonical table order
     make repeat invocations byte-identical. Full web/desktop fonts stay intact.
+    When `include_latin_basic` is true (the default), also emit compact
+    `.latin-basic.woff2` subsets for Sans and Mono.
     """
     tasks = []
     cleanup = []
     for fid in GROUPS:
         for _style, source in _faces(fid, public):
             with TTFont(source, recalcTimestamp=False, lazy=True) as full:
-                groups = core_subsets(set(full.getBestCmap() or ()))
+                full_cps = set(full.getBestCmap() or ())
+                groups = core_subsets(full_cps)
             dest = source.parent / "subsets"
             dest.mkdir(exist_ok=True)
             shutil.copyfile(ROOT.parent.parent / "LICENSE", dest / "LICENSE")
             (dest / "package.json").write_text('{"private":true,"license":"OFL-1.1"}\n')
+            names = set(groups)
             for name, cps in groups.items():
-                tasks.append((source, name, cps))
-            cleanup.append((dest, source, set(groups)))
+                tasks.append((source, name, cps, ["*"]))
+            if include_latin_basic and fid in LATIN_BASIC_FAMILIES:
+                basic = latin_basic_subset(full_cps)
+                if basic:
+                    tasks.append((source, "latin-basic", basic, LATIN_BASIC_FEATURES))
+                    names.add("latin-basic")
+            cleanup.append((dest, source, names))
     if tasks:
         try:
             workers = max(1, int(os.environ.get("JOBS", str(os.cpu_count() or 1))))
@@ -339,7 +365,8 @@ def write_css(public: Path = PUBLIC, version: str | None = None) -> str:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--subsets", action="store_true", help="generate core subsets from shipped variable WOFF2s first")
+    parser.add_argument("--latin-basic", action="store_true", help="also generate compact latin-basic subsets for Sans and Mono")
     args = parser.parse_args()
-    if args.subsets:
-        write_subsets()
+    if args.subsets or args.latin_basic:
+        write_subsets(include_latin_basic=True)
     write_css()
