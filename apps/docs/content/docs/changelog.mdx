@@ -3,6 +3,12 @@ title: Changelog
 description: Release history of Bloxwap Font.
 ---
 
+## 0.4.3
+
+- **Compact `latin-basic` variable WOFF2 subsets (`-84.9%` preload weight).** Added `--latin-basic` subset generation in `tools/webfonts.py` for Bloxwap Sans (`50,584` B upright / `53,120` B italic) and Bloxwap Mono (`41,540` B upright / `45,624` B italic), retaining core UI OpenType features (`kern`, `liga`, `calt`, `tnum`, `pnum`, `lnum`, `onum`, `zero`, `ccmp`, `locl`, `mark`, `mkmk`) while reducing combined Sans + Mono upright preload size from `609,616` B to `92,124` B.
+- **Fast Next.js Latin loaders and CSS entry points.** Added `@bloxwap/font/sans-latin` and `@bloxwap/font/mono-latin` `next/font/local` loaders (with non-preloaded italics, deferred companion scripts, and metric-adjusted `adjustFontFallback: 'Arial'`) alongside `@bloxwap/font/css/sans-latin-basic` and `@bloxwap/font/css/mono-latin-basic` CSS entries.
+- **Metric-adjusted fallback for Bloxwap Pixel.** Enabled `adjustFontFallback: 'Arial'` on `@bloxwap/font/pixel` (upright and italic) to prevent layout shift during font swap, since Pixel has no non-Latin companion scripts. Font binaries continue to reuse the immutable `v0.4.0` font release.
+
 ## 0.4.2
 
 - **Smaller native TTFs, subsets, and docs payloads.** Stripped mobile-unused TrueType hinting bytecode/tables and `post` v2.0 glyph names from packaged native TTFs (completing `maxp` v1.0 cleanup with `maxZones = 1` and `maxTwilightPoints = 0`, cutting native TTFs by 33–73% while preserving outlines, metrics, `cmap`, and `GSUB`/`GPOS` shaping), stripped `post` v2.0 glyph names from core variable WOFF2 subsets, compacted docs site JSON data by 61.6%, minified `bloxwap-font.css`, and added lossless RGBA→RGB OG PNG recompression.

@@ -149,6 +149,28 @@ export async function assemblePackage(options = {}) {
     cssFiles.set(`${role}-full.css`, header(`${role}: complete core fonts`) + complete.join('\n') + '\n');
   }
 
+  // Compact latin-basic CSS entry points when the subset WOFF2s are shipped for Sans/Mono.
+  const latinBasicByRole = new Map([['sans', 'BloxwapSans'], ['mono', 'BloxwapMono']]);
+  for (const [role, ps] of latinBasicByRole) {
+    const subsetsDir = join(pub, 'fonts', ps, 'variable', 'subsets');
+    const subsetEntries = await readdir(subsetsDir).catch(() => []);
+    const basicFiles = new Set(subsetEntries.filter((f) => f.endsWith('.latin-basic.woff2')).map(packaged));
+    if (!basicFiles.size) continue;
+    const core = groups.get(`${role}-core`) ?? [];
+    const basicRules = core
+      .filter((face) => face.includes('.latin.woff2'))
+      .map((face) => face
+        .replace('.latin.woff2', '.latin-basic.woff2')
+        .replace(/unicode-range:\s*[^;}]+/, 'unicode-range:U+0000-00FF,U+2013-2014,U+2018-201D,U+2022,U+2026,U+20AC,U+2122,U+2190-2194,U+21D2,U+2212,U+FEFF,U+FFFD'))
+      .filter((face) => {
+        const match = /url\("\.\.\/fonts\/[^/]+\/([^"]+)"\)/.exec(face);
+        return match && basicFiles.has(match[1]);
+      });
+    if (basicRules.length) {
+      cssFiles.set(`${role}-latin-basic.css`, header(`${role}: compact latin-basic subset`) + basicRules.join('\n') + '\n');
+    }
+  }
+
   const companionFiles = [];
   for (const [style, ps] of [['Sans', 'BloxwapSans'], ['Mono', 'BloxwapMono']]) {
     // The companion faces of "Bloxwap <style>" (their file isn't the core font), renamed so next/font can list them as a fallback.

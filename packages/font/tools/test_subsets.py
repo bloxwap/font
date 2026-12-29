@@ -351,11 +351,27 @@ class WebfontsEdgeTests(unittest.TestCase):
             fb.setupPost()
             fb.font.flavor = 'woff2'
             fb.font.save(var_dir / 'BloxwapSans[wght].woff2')
-            webfonts.write_subsets(pub)
+            webfonts.write_subsets(pub, include_latin_basic=True)
             version = webfonts.write_css(pub, version='deadbeef00')
             self.assertEqual(version, 'deadbeef00')
             css = (pub / 'bloxwap-font.css').read_text(encoding='utf-8')
             self.assertIn('BloxwapSans%5Bwght%5D.latin.woff2', css)
+            self.assertTrue((var_dir / 'subsets/BloxwapSans[wght].latin-basic.woff2').is_file())
+
+    def test_latin_basic_subsets_are_compact_and_valid(self):
+        for family in ('sans', 'mono'):
+            for _style, path in _faces(family, PUBLIC):
+                basic_path = subset_path(path, 'latin-basic')
+                self.assertTrue(basic_path.is_file(), basic_path)
+                latin_path = subset_path(path, 'latin')
+                self.assertLess(basic_path.stat().st_size, latin_path.stat().st_size)
+                with TTFont(basic_path) as basic, TTFont(path, lazy=True) as full:
+                    basic_cmap = set(basic.getBestCmap() or ())
+                    expected = webfonts.latin_basic_subset(set(full.getBestCmap() or ()))
+                    self.assertEqual(basic_cmap, expected)
+                    self.assertIn(ord('A'), basic_cmap)
+                    self.assertIn(ord('0'), basic_cmap)
+                    self.assertIn(0x20AC, basic_cmap)  # Euro sign
 
     def test_block_index_rejects_out_of_range_codepoints(self):
         for bad in (-1, 0x110000, 2 ** 31, True):

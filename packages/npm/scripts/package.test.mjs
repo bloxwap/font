@@ -153,8 +153,24 @@ test('core CSS uses script subsets while next/font retains complete sources',asy
   assert.ok(!js.includes('-Variable.latin.woff2'));
  }
  const latin=manifest.faces.find(f=>f.path==='fonts/BloxwapSans/BloxwapSans-Variable.latin.woff2');
+ const latinBasic=manifest.faces.find(f=>f.path==='fonts/BloxwapSans/BloxwapSans-Variable.latin-basic.woff2');
+ const monoLatinBasic=manifest.faces.find(f=>f.path==='fonts/BloxwapMono/BloxwapMono-Variable.latin-basic.woff2');
  const full=manifest.faces.find(f=>f.path==='fonts/BloxwapSans/BloxwapSans-Variable.woff2');
  assert.ok(latin.bytes>0 && latin.bytes<full.bytes);
+ assert.ok(latinBasic && latinBasic.bytes>0 && latinBasic.bytes<latin.bytes);
+ assert.ok(monoLatinBasic && monoLatinBasic.bytes>0 && monoLatinBasic.bytes<full.bytes);
+ for (const [role, file, family] of [['sans', 'BloxwapSans-Variable.latin-basic.woff2', 'BloxwapSans'], ['mono', 'BloxwapMono-Variable.latin-basic.woff2', 'BloxwapMono']]) {
+  const loader=await readFile(new URL(`src/${role}-latin.js`,root),'utf8');
+  assert.ok(loader.includes(file));
+  assert.ok(!loader.includes(`../${role}-scripts.css`));
+  assert.ok(loader.includes("adjustFontFallback: 'Arial'"));
+  assert.deepEqual(pkg.exports[`./${role}-latin`],{types:`./src/${role}-latin.d.ts`,default:`./src/${role}-latin.js`});
+  assert.ok((await stat(new URL(`fonts/${family}/${file}`,root))).isFile());
+ }
+ for (const pixelFile of ['src/pixel.js', 'src/pixel-italic.js']) {
+  const pixelSrc=await readFile(new URL(pixelFile,root),'utf8');
+  assert.ok(pixelSrc.includes("adjustFontFallback: 'Arial'"));
+ }
  const css=await readFile(new URL('bloxwap-font.css',root));
  const {gzipSync}=await import('node:zlib');
  assert.ok(gzipSync(css).length<10_000);

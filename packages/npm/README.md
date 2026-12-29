@@ -38,7 +38,7 @@ Install only `@bloxwap/font` for web, Next.js, Expo, and React Native. All 17 fa
 
 ## Release status
 
-`0.4.2` is the current release on npm and GitHub. Expect breaking changes before `1.0`. See the [changelog](https://bloxwap.github.io/font/docs/changelog/) for full release history.
+`0.4.3` is the current release on npm and GitHub. Expect breaking changes before `1.0`. See the [changelog](https://bloxwap.github.io/font/docs/changelog/) for full release history.
 
 ## Usage
 
@@ -108,6 +108,8 @@ The built-in spacing is tuned for text at every weight, so use `letter-spacing: 
 
 - `@bloxwap/font/manifest` — every built face's path, weight, style, ISO 15924 scripts, internal font version, package version, bytes, and SHA-256. Static faces include their package, package-relative path, unique registration name, and variable source hash.
 - `@bloxwap/font/css/{sans,mono,pixel}` — one role with its script companions.
+- `@bloxwap/font/sans-latin`, `@bloxwap/font/mono-latin` — compact Latin-basic Next.js loaders (~50 KB Sans, ~41 KB Mono) with metric-adjusted fallback and deferred companion scripts.
+- `@bloxwap/font/css/{sans,mono}-latin-basic` — compact Latin-basic CSS subsets for Sans and Mono.
 - `@bloxwap/font/css/{sans,mono,pixel}-core` — core subsets only (`sans-core`, `mono-core`, and `pixel-core`).
 - `@bloxwap/font/css/{sans,mono,pixel}-full` — complete unsubsetted core variable fonts.
 - `@bloxwap/font/css/{sans,mono}-{arabic,armenian,georgian,hebrew,jp,kr,sc}` — single companion script only, retaining `unicode-range` and `font-display: swap` behavior.
@@ -118,7 +120,7 @@ The built-in spacing is tuned for text at every weight, so use `letter-spacing: 
 
 ## Release notes
 
-Recent changes for `0.4.2`, `0.4.1`, `0.4.0`, `0.3.0`, and `0.2.0` are documented in the [changelog](https://bloxwap.github.io/font/docs/changelog/). Earlier packaging milestones:
+Recent changes for `0.4.3`, `0.4.2`, `0.4.1`, `0.4.0`, `0.3.0`, and `0.2.0` are documented in the [changelog](https://bloxwap.github.io/font/docs/changelog/). Earlier packaging milestones:
 
 ### 0.1.5
 
